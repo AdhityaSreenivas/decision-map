@@ -252,3 +252,29 @@ export function changes(before: Review, after: Review): string[] {
   });
   return out;
 }
+
+/**
+ * Reply import: split a client's whole reply into answers by question number.
+ * Lines that start with "1.", "1)", "1:", "1 -" or "Q1" begin an answer; the lines after belong to it.
+ * Nothing is matched by guessing: text with no number is reported as unmatched for the user to place.
+ */
+export function splitReply(reply: string, questionCount: number): { answers: Record<number, string>; unmatched: string } {
+  const answers: Record<number, string> = {};
+  const unmatched: string[] = [];
+  let current: number | null = null;
+  for (const raw of reply.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = line.match(/^(?:q(?:uestion)?\s*)?(\d{1,2})\s*(?:[.):]|\s-)\s*(.*)$/i);
+    if (m && Number(m[1]) >= 1 && Number(m[1]) <= questionCount) {
+      current = Number(m[1]);
+      answers[current] = (answers[current] ? answers[current] + ' ' : '') + m[2].trim();
+    } else if (current !== null) {
+      answers[current] = `${answers[current]} ${line}`.trim();
+    } else {
+      unmatched.push(line);
+    }
+  }
+  for (const k of Object.keys(answers)) if (!answers[Number(k)]) delete answers[Number(k)];
+  return { answers, unmatched: unmatched.join(' ') };
+}

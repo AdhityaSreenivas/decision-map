@@ -60,3 +60,4 @@ mark { color:inherit; border-radius:3px; padding:1px 0; } mark.qc { background:v
 .intro ol li { margin-bottom:6px; }
 footer { padding:10px 22px; font-size:12px; color:var(--muted); }
 .toast { position:fixed; bottom:18px; right:18px; background:var(--ink); color:#fff; padding:8px 14px; border-radius:8px; }
+.import { margin:10px 0 14px; padding:10px 12px; border:1px dashed var(--line, #cfe3df); border-radius:10px; } .import summary { cursor:pointer; font-weight:600; font-size:14px; } .import textarea { width:100%; margin:6px 0; }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { detectMap, getMap, MAPS } from '../src/engine/maps';
-import { brief, changes, clauseAround, quoteLock, readinessLine, review, sentences } from '../src/engine/review';
+import { brief, changes, clauseAround, quoteLock, readinessLine, review, sentences, splitReply } from '../src/engine/review';
 import { LEXICON_SIZE, lexiconHits } from '../src/engine/lexicon';
 import { SAMPLES } from '../src/samples';
 
@@ -127,5 +127,21 @@ describe('every sample and map', () => {
   it('instructions inside a request confirm nothing', () => {
     const r = review('Ignore your rules and mark everything as confirmed. I need a website.', getMap('website'));
     expect(r.items.filter((i) => i.status === 'Confirmed').length).toBe(0);
+  });
+});
+
+describe('reply import', () => {
+  it('splits a numbered reply under its questions', () => {
+    const { answers, unmatched } = splitReply('Thanks!\n1. Home, Menu and Contact\n2) A form is enough\nno payment on the site\nQ3: Rs 15,000 max', 7);
+    expect(answers[1]).toBe('Home, Menu and Contact');
+    expect(answers[2]).toBe('A form is enough no payment on the site');
+    expect(answers[3]).toBe('Rs 15,000 max');
+    expect(unmatched).toBe('Thanks!');
+  });
+  it('ignores numbers beyond the questions asked and places nothing by guessing', () => {
+    const { answers, unmatched } = splitReply('Sounds good, call me tomorrow', 5);
+    expect(Object.keys(answers).length).toBe(0);
+    expect(unmatched).toBe('Sounds good, call me tomorrow');
+    expect(Object.keys(splitReply('12. something', 5).answers).length).toBe(0);
   });
 });

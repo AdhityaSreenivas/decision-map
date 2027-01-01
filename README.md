@@ -10,7 +10,7 @@ Built by team TechGeeks for the MeetAndHack 2026 hackathon (BuildX), final round
 2. **Review**: the Decision Map grid shows every decision as Confirmed, Unclear or Missing. Confirmed and Unclear items show the client's exact words; vague words are underlined.
 3. **Questions**: five to seven, blocking ones first, copied as one message.
 4. **Brief**: built from Confirmed items only; every other field reads "To be confirmed". Values can be edited and are marked "edited by you".
-5. **Clarify**: type each client answer under its question and create the next version (v2, v3, …). Each version shows its readiness, what changed, and whether any blocking decision is still open.
+5. **Clarify**: type each client answer under its question, or paste the client's whole numbered reply and let Decision Map place each part under its question (reply import). Then create the next version (v2, v3, …). Each version shows its readiness, what changed, answers that did not settle a decision, and whether any blocking decision is still open.
 6. **Saved**: keep briefs in this browser and reopen them later.
 
 ## How it decides
@@ -18,8 +18,14 @@ Built by team TechGeeks for the MeetAndHack 2026 hackathon (BuildX), final round
 - **Decision Maps** (`src/engine/maps.ts`): website, web app, mobile app, design or branding, content writing. 9 to 12 decisions each, each marked blocking (weight 2: it changes the price or the date) or not (weight 1).
 - **Missing** is any decision on the map that nothing in the request settles. Same text, same gaps, every run.
 - **Quote lock** (`quoteLock` in `src/engine/review.ts`): a quote is trusted only if it is an exact part of its source (the request or a recorded client answer) at the stated position.
-- **Vague-word lexicon** (`src/engine/lexicon.ts`, about 60 entries): a quote that contains "modern", "ASAP", "around" and so on can never be Confirmed.
+- **Vague-word lexicon** (`src/engine/lexicon.ts`, 69 words and phrases): a quote that contains "modern", "ASAP", "around" and so on can never be Confirmed.
 - **Readiness** = settled weight ÷ total weight. The brief is **Ready to quote** only when no blocking decision is open, whatever the percentage.
+
+## Named improvements
+
+1. **Reply import**: first version shipped (numbered replies are split and placed; anything without a number is shown, never guessed).
+2. **Compare and export**: the version history lists what changed between versions, and the brief copies as Markdown. A side-by-side diff and PDF export are not built yet.
+3. **Custom Decision Maps**: not built yet.
 
 ## Privacy
 

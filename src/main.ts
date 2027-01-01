@@ -1,7 +1,7 @@
 import './style.css';
 import { MAPS, detectMap, getMap } from './engine/maps';
 import { LEXICON_SIZE } from './engine/lexicon';
-import { Answer, Review, UserEdit, brief, briefMarkdown, changes, questionsMessage, readinessLine, review } from './engine/review';
+import { Answer, Review, UserEdit, brief, briefMarkdown, changes, questionsMessage, readinessLine, review, splitReply } from './engine/review';
 import { SAMPLES } from './samples';
 
 type Tab = 'review' | 'questions' | 'brief' | 'clarify' | 'history';
@@ -15,6 +15,7 @@ interface State {
   version: number;
   tab: Tab;
   drafts: Record<string, string>; // unsaved answers typed under questions
+  importNote?: string;
 }
 
 interface Saved {
@@ -211,7 +212,12 @@ function viewClarify(r: Review): string {
   <p class="small muted">Paste or type each client answer under its question, then create the next brief version. The answer becomes the quoted source for that decision. A vague answer stays Unclear.</p>
   ${
     open.length
-      ? open
+      ? `<details class="import"${state.importNote ? ' open' : ''}><summary>Paste the client's whole reply instead</summary>
+      <p class="small muted">If the client answered by number ("1. Home and Menu", "2. a form is enough"), each numbered part is placed under its question below. Check each one before you create the next version.</p>
+      <textarea id="reply-import" rows="4" placeholder="The client's reply, as they sent it"></textarea>
+      <button class="btn" data-act="import-reply">Place answers under questions</button>
+      ${state.importNote ? `<p class="small">${esc(state.importNote)}</p>` : ''}</details>` +
+        open
           .map(
             (q) => `<div class="ans"><label for="a-${q.item.decision.id}"><span class="lvl ${q.level.toLowerCase()}">${q.level}</span> ${q.n}. ${esc(q.item.decision.question)}</label>
       <textarea id="a-${q.item.decision.id}" data-draft="${q.item.decision.id}" rows="2" placeholder="Client's answer, in their words">${esc(state.drafts[q.item.decision.id] ?? '')}</textarea></div>`,
@@ -352,7 +358,22 @@ document.addEventListener('click', (e) => {
       for (const [decisionId] of entries) delete state.edits[decisionId];
       state.version = v;
       state.drafts = {};
+      state.importNote = undefined;
       toast(`Brief v${v} created`);
+      break;
+    }
+    case 'import-reply': {
+      const text = (document.getElementById('reply-import') as HTMLTextAreaElement | null)?.value ?? '';
+      if (!text.trim() || !r) return toast('Paste the reply first');
+      const { answers, unmatched } = splitReply(text, r.questions.length);
+      const placed = Object.entries(answers);
+      for (const [n, t] of placed) {
+        const q = r.questions[Number(n) - 1];
+        if (q) state.drafts[q.item.decision.id] = t;
+      }
+      state.importNote = placed.length
+        ? `Placed ${placed.length} answer${placed.length > 1 ? 's' : ''} under questions ${placed.map(([n]) => n).join(', ')}.${unmatched ? ` Not placed (no question number): "${unmatched.slice(0, 160)}"` : ''}`
+        : 'No numbered answers found. Type each answer under its question instead.';
       break;
     }
     case 'undo-version':
@@ -362,9 +383,10 @@ document.addEventListener('click', (e) => {
     case 'save-brief': {
       const h = history();
       const title = state.request.slice(0, 60) + (state.request.length > 60 ? '…' : '');
-      const { tab: _t, drafts: _d, ...rest } = state;
+      const { tab: _t, drafts: _d, importNote: _n, ...rest } = state;
       void _t;
       void _d;
+      void _n;
       h.unshift({ id: String(Date.now()), savedAt: new Date().toISOString(), title, state: rest });
       setHistory(h.slice(0, 30));
       toast('Saved in this browser');
