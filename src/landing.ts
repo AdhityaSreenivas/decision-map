@@ -185,7 +185,7 @@ export function viewLanding(inputText: string, editing: boolean, max: number): s
     <section class="scrub blk-forest" aria-label="Why a vague brief is a problem">
       <div class="scrub-in">
         <div class="phase"><p class="ph-lbl">The client writes</p><p class="ph-big morph">“Modern website, quickly.”</p></div>
-        <div class="phase"><p class="ph-lbl">What it leaves open</p><p class="ph-big morph"><span class="count" data-count="11">0</span> decisions</p></div>
+        <div class="phase"><p class="ph-lbl">What it leaves open</p><p class="ph-big morph"><span class="count" data-count="12">0</span> decisions</p></div>
         <div class="phase"><p class="ph-lbl">What you need before a price</p><p class="ph-big morph">Answers, not guesses.</p></div>
       </div>
     </section>
