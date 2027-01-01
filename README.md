@@ -1,42 +1,52 @@
 # Decision Map
 
-Decision Map checks a pasted project request against the decisions a project of that kind needs, quotes the client for everything it marks as confirmed, and asks only the questions that block the work. Each client answer turns gaps into confirmed lines, creates a new brief version and raises a readiness score, until the brief is ready to quote.
+**Don’t quote on a half-brief.** Decision Map tells a freelancer the moment a client's request has enough in it to send a price.
 
-Built by team TechGeeks for the MeetAndHack 2026 hackathon (BuildX), final round, for the BriefReady problem statement.
+Paste a client's request. Decision Map:
 
-## Use it
+1. **Checks it against a map** of everything a project like it needs settled (pages, features, budget, deadline, content and more), and marks each one *Answered*, *Vague* or *Not answered*, with the client's own words as proof.
+2. **Gives a readiness score** in a ring: red, amber or green. It says “Not ready to quote yet” and names the must-know gaps, or “Ready to quote”.
+3. **Warns about risky phrases** that often turn a fixed price into unpaid work (“like Swiggy”, “unlimited changes”, “my nephew will send the photos”), each with a polite line you can send.
+4. **Writes the questions** that matter, must-know first, as one message for WhatsApp or email.
+5. **Reads the client's reply.** Paste it as it came; numbered or not, each part goes to its question. You check every match. One click makes brief v2, and the ring shows how far readiness jumped.
 
-1. Paste one request, or tap a sample. Confirm the detected project type.
-2. **Review**: the Decision Map grid shows every decision as Confirmed, Unclear or Missing. Confirmed and Unclear items show the client's exact words; vague words are underlined.
-3. **Questions**: five to seven, blocking ones first, copied as one message.
-4. **Brief**: built from Confirmed items only; every other field reads "To be confirmed". Values can be edited and are marked "edited by you".
-5. **Clarify**: type each client answer under its question, or paste the client's whole numbered reply and let Decision Map place each part under its question (reply import). Then create the next version (v2, v3, …). Each version shows its readiness, what changed, answers that did not settle a decision, and whether any blocking decision is still open.
-6. **Saved**: keep briefs in this browser and reopen them later.
+Live: https://decision-map-seven.vercel.app · Built by team TechGeeks for MeetAndHack 2026 (BuildX), final round, BriefReady problem statement.
+
+## Try it in 60 seconds
+
+1. Open the app and tap **Bakery website**. The ring reads **35%, Not ready to quote yet**: pages, key features and budget are still open. The risk radar flags “My nephew will send” and gives a line to send.
+2. Go to **Ask the client**. Seven questions, must-know first, with the risk line added. Copy, WhatsApp or email.
+3. Go to **Add their reply** and paste: *“Thanks! We need Home, Menu, Order and Contact pages. A WhatsApp order form is enough, people pay at pickup. Our maximum budget is Rs 15,000. I already have a domain and hosting.”* Press **Match to questions**: four answers land under the right questions.
+4. Press **Create brief v2**. The banner reads **readiness 35% → 76%**, and the ring turns green: **Ready to quote**.
+5. Go to **Brief and export**: the brief, “To be confirmed” wherever nothing is agreed, with Print, Download .md, Email and Copy. Below it, **Compare versions** shows v1 and v2 side by side, and the round log lists exactly what changed.
+
+## What makes it different
+
+- **Readiness you can see.** One number and one colour answer the question every freelancer asks: can I quote yet?
+- **Risk radar.** Eight kinds of risky phrase, each with the client's exact words, why it is risky, and a line to send.
+- **Smart reply match.** Clients don't number their answers. Decision Map finds the sentence that answers each question, and you confirm it.
+- **Rounds and compare.** Every reply makes a new brief version. Compare any two versions and undo a round.
+- **Your own decisions.** Add anything your kind of work needs to the map, marked must-know or good-to-know.
+- **Nothing guessed.** A vague answer (“something modern”) stays vague. Only answered items get a value in the brief.
 
 ## How it decides
 
-- **Decision Maps** (`src/engine/maps.ts`): website, web app, mobile app, design or branding, content writing. 9 to 12 decisions each, each marked blocking (weight 2: it changes the price or the date) or not (weight 1).
-- **Missing** is any decision on the map that nothing in the request settles. Same text, same gaps, every run.
-- **Quote lock** (`quoteLock` in `src/engine/review.ts`): a quote is trusted only if it is an exact part of its source (the request or a recorded client answer) at the stated position.
-- **Vague-word lexicon** (`src/engine/lexicon.ts`, 69 words and phrases): a quote that contains "modern", "ASAP", "around" and so on can never be Confirmed.
-- **Readiness** = settled weight ÷ total weight. The brief is **Ready to quote** only when no blocking decision is open, whatever the percentage.
-
-## Named improvements
-
-1. **Reply import**: first version shipped (numbered replies are split and placed; anything without a number is shown, never guessed).
-2. **Compare and export**: the version history lists what changed between versions, and the brief copies as Markdown. A side-by-side diff and PDF export are not built yet.
-3. **Custom Decision Maps**: not built yet.
+- **Decision Maps** (`src/engine/maps.ts`): website, web app, mobile app, design or branding, content writing. 9 to 12 decisions each, each marked must-know (it changes the price or the date) or good to know.
+- **Quote lock** (`src/engine/review.ts`): a quote counts only if it is an exact part of the request or a recorded client answer.
+- **Vague-word list** (`src/engine/lexicon.ts`): a quote that contains “modern”, “ASAP”, “around” and similar stays vague.
+- **Readiness** = answered weight ÷ total weight. *Ready to quote* only when no must-know decision is open, whatever the percentage.
+- **Risk radar and reply match** (`src/engine/extras.ts`): rules, no AI.
 
 ## Privacy
 
-No accounts, no server, no analytics. Everything runs in the browser, and drafts and saved briefs stay in this browser's local storage until you clear them.
+No accounts, no server, no analytics, no AI service. Everything runs in the browser, and briefs stay in this browser's local storage until you clear them.
 
 ## Run locally
 
 ```bash
 npm install
 npm run dev
-npm test        # Vitest: quote lock, maps, readiness, versions
+npm test        # 33 tests (Vitest)
 npm run build
 ```
 
