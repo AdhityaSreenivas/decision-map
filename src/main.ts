@@ -423,7 +423,7 @@ function scoreCard(r: Review): string {
     <p class="small muted">Two different things: <b>complete</b> is points settled out of all points (${got} of ${total}). Must-know decisions count 2 points, the rest 1. <b>Ready to quote</b> needs every must-know decision settled, whatever the percentage.</p>
     <table class="tbl score-t"><thead><tr><th>Decision</th><th>Points</th><th>Status</th></tr></thead><tbody>
     ${rows
-      .map((x) => `<tr class="${x.earned ? '' : 'tbc'}"><td>${esc(x.label)}${x.mustKnow ? ' <span class="tiny">must know</span>' : ''}</td><td>${x.earned} of ${x.weight}</td><td class="small">${esc(WORD[x.status].name)}${x.earned ? '' : `: ${esc(x.why)}`}</td></tr>`)
+      .map((x) => `<tr class="${x.earned ? '' : 'tbc'}"><td>${esc(x.label)}${x.mustKnow ? ' <span class="tiny">must know</span>' : ''}</td><td>${x.earned} of ${x.weight}</td><td class="small">${esc(WORD[x.status].name)}${x.earned ? '' : `: ${esc(x.why.replace(/^vague:\s*/i, ''))}`}</td></tr>`)
       .join('')}</tbody></table>
   </details>`;
 }

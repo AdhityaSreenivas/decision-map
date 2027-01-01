@@ -557,6 +557,8 @@ html { overflow-x: clip; }
 .extras q { display: block; margin: 6px 0 10px; font-style: italic; }
 .ans.chg { border-left: 6px solid var(--coral); padding-left: 10px; }
 .score summary { cursor: pointer; }
+.card.score { padding: 14px 18px; }
+.card.score[open] summary { margin-bottom: 8px; }
 .score-t td:nth-child(2) { white-space: nowrap; font-family: 'JetBrains Mono', monospace; }
 .dlv small, .tbl td small { display: block; color: #5d6f66; font-style: italic; }
 .appr .warnbox { border: 2px solid var(--forest); background: #ffe4da; padding: 12px 14px; margin: 10px 0; }
