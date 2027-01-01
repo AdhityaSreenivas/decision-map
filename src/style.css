@@ -519,3 +519,21 @@ footer { background: var(--forest); color: var(--mustard); padding: 26px 24px; f
   .scrub { height: auto; } .scrub-in { position: static; height: auto; } .phase { position: static; visibility: visible; opacity: 1; padding: 50px 40px; } .ph-big { font-stretch: 100%; }
 }
 @media print { #app::before, .confetti, .poster, .scrub { display: none !important; } .card, .sq-card { box-shadow: none; } }
+
+/* header fits at every width, nothing scrolls sideways */
+html { overflow-x: clip; }
+.top { min-width: 0; }
+.topnav { min-width: 0; flex-shrink: 0; }
+.topnav button { white-space: nowrap; }
+@media (max-width: 900px) {
+  .top { padding-left: 20px; padding-right: 20px; }
+  .wm em { display: none; }
+}
+@media (max-width: 560px) {
+  .top { padding-left: 12px; padding-right: 12px; gap: 8px; }
+  .wm { display: none; }
+  .topnav button { padding: 6px 8px; font-size: 12.5px; }
+}
+@media (max-width: 360px) {
+  .topnav button { padding: 5px 5px; font-size: 11.5px; }
+}

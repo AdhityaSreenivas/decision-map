@@ -201,7 +201,7 @@ function statusBand(r: Review): string {
       <h2>${r.readyToQuote ? '<span class="tick">✓</span> ' : ''}${headline}</h2>
       <p>${sub}</p>
       <div class="row">
-        ${!r.readyToQuote || r.questions.length ? `<button class="btn primary" data-tab="ask">Ask the client ${r.questions.length} question${r.questions.length === 1 ? '' : 's'} →</button>` : ''}
+        ${!r.readyToQuote || r.questions.length ? `<button class="btn primary" data-tab="ask">Ask the client ${r.questions.length} question${r.questions.length === 1 ? '' : 's'} →</button>` : ''}
         ${state.version > 1 || r.questions.length ? `<button class="btn" data-tab="reply">Add the client’s reply</button>` : ''}
         ${r.readyToQuote ? `<button class="btn ${r.questions.length ? '' : 'primary'}" data-tab="brief">Get the brief</button>` : ''}
       </div>
