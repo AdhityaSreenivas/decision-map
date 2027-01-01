@@ -238,16 +238,19 @@ export function questionsMessage(r: Review): string {
 }
 
 /** What changed between two reviews, in plain words, for the version history. */
+const PLAIN: Record<string, string> = { Confirmed: 'Answered', Unclear: 'Vague', Missing: 'Not answered', 'N/A': 'Not needed' };
+const plain = (s: string) => PLAIN[s] ?? s;
+
 export function changes(before: Review, after: Review): string[] {
   const out: string[] = [];
   after.items.forEach((a, idx) => {
     const b = before.items[idx];
     if (a.status !== b.status) {
-      const what = a.status === 'Confirmed' && a.quote ? `${a.status}: "${a.quote}"` : a.status;
-      out.push(`+ ${a.decision.label}: ${b.status} → ${what}`);
+      const what = a.status === 'Confirmed' && a.quote ? `${plain(a.status)}: "${a.quote}"` : plain(a.status);
+      out.push(`+ ${a.decision.label}: ${plain(b.status)} → ${what}`);
     } else if (a.sourceId !== b.sourceId && a.quote) {
       // The client answered, but the answer did not settle it. Say so rather than hide it.
-      out.push(`= ${a.decision.label}: still ${a.status}, answer "${a.quote}"${a.reason ? ` (${a.reason})` : ''}`);
+      out.push(`= ${a.decision.label}: still ${plain(a.status).toLowerCase()}, answer "${a.quote}"${a.reason ? ` (${a.reason})` : ''}`);
     }
   });
   return out;
