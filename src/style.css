@@ -400,3 +400,6 @@ mark { transition: filter .2s; } mark:hover { filter: saturate(1.5); }
 }
 @media print { #app::before, .blobs, .confetti { display: none !important; } }
 .calm .band, .calm .tile, .calm .jump, .calm .jump > span, .calm .chip, .calm .tick, .calm .ans.filled, .calm .split .sw { animation: none !important; opacity: 1; filter: none; transform: none; }
+
+.topnav button { white-space: nowrap; }
+@media (max-width: 560px) { .topnav { gap: 4px; justify-content: flex-end; } .topnav button { padding: 6px 10px; font-size: 12.5px; } .top .brand em { display: none; } }
