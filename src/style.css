@@ -507,6 +507,8 @@ mark.qu { background: var(--u-bg); box-shadow: inset 0 -3px 0 var(--mustard); }
 .narrow .card { box-shadow: 10px 10px 0 var(--forest); }
 .how h2 { font-weight: 900; font-stretch: 118%; font-size: 40px; }
 footer { background: var(--forest); color: var(--mustard); padding: 26px 24px; font-size: 13.5px; font-weight: 600; }
+footer .link { color: var(--lime); background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+footer .link:hover, footer .link:focus-visible { background: var(--mustard); color: var(--forest); }
 .toast { border-radius: 0; background: var(--forest); color: var(--mustard); border: 2px solid var(--mustard); font-weight: 700; animation: toastIn .4s cubic-bezier(.2,.9,.3,1.3); }
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 20px); } }
 .topnav button { white-space: nowrap; }
