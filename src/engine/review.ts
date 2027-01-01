@@ -5,6 +5,7 @@
 
 import { Decision, DecisionMap } from './maps';
 import { LexiconHit, lexiconHits } from './lexicon';
+export type { LexiconHit };
 
 export type Status = 'Confirmed' | 'Unclear' | 'Missing' | 'Not needed';
 
@@ -23,7 +24,11 @@ export interface Item {
   vague: LexiconHit[];
   reason: string; // why it is Unclear or Missing
   byUser: boolean; // the user changed it by hand
+  /** high: settled in the words the map looks for. check: answered, but read it once. low: not settled. */
+  confidence: Confidence;
 }
+
+export type Confidence = 'high' | 'check' | 'low';
 
 export interface Answer {
   decisionId: string;
@@ -53,10 +58,10 @@ export interface Span {
   end: number;
 }
 
-/** Split text into sentences with offsets: a sentence ends at . ! ? or a line break. */
+/** Split text into sentences with offsets: a sentence ends at . ! ? । or a line break. */
 export function sentences(text: string): Span[] {
   const out: Span[] = [];
-  const re = /[^.!?\n]+(?:[.!?]+|\n|$)/g;
+  const re = /[^.!?।\n]+(?:[.!?।]+|\n|$)/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
     let start = m.index;
@@ -106,24 +111,83 @@ function firstMatch(text: string, res: RegExp[]): Span | null {
   return best;
 }
 
+/** Words that say the client has not decided yet. An answer with one of these is never Confirmed. */
+export const UNSURE =
+  /\b(don'?t know|do not know|dont know|not sure|unsure|maybe|may be|perhaps|probably|will (check|confirm|let you know|tell you|decide|get back)|let me (check|think|ask|confirm)|get back to you|tbd|tbc|to be decided|not decided|undecided|haven'?t decided|no idea|depends|either|or so|pata nahi|dekhte hain|baad mein|sochte hain)\b|(?<![\p{L}\p{M}])(शायद|पता नहीं|बाद में)(?![\p{L}\p{M}])/iu;
+
+/** A "no" or "not" just before the words, as in "not by 20 January". "No later than" is not a negation. */
+function negated(text: string, at: number): boolean {
+  const before = text.slice(Math.max(0, at - 28), at);
+  const clause = before.split(/[,;.!?।]/).pop() ?? '';
+  if (/\b(no|not) (later|more) than\s*$/i.test(clause) || /\bnot (exceed|over|above|more)\b/i.test(clause)) return false;
+  return /\b(not|no|never|don'?t|doesn'?t|isn'?t|won'?t|without|nahi|nahin|mat)\b[^,;]{0,14}$/i.test(clause) || /(नहीं|मत)\s*$/u.test(clause);
+}
+
+/** Every settling match that is not negated, in order. */
+function settleMatches(text: string, res: RegExp[]): Span[] {
+  const out: Span[] = [];
+  for (const r of res) {
+    const re = new RegExp(r.source, r.flags.includes('g') ? r.flags : r.flags + 'g');
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text))) {
+      if (m[0].length === 0) { re.lastIndex++; continue; }
+      if (!negated(text, m.index)) out.push({ start: m.index, end: m.index + m[0].length });
+    }
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
+
+const VALUE_KIND: Record<string, string> = { deadline: 'dates', budget: 'amounts' };
+const norm = (s: string) => s.toLowerCase().replace(/[\s,.]+/g, '').replace(/(st|nd|rd|th)$/, '');
+
+/** Two different dates or amounts for one decision: the client has to pick one. */
+export function conflictIn(d: Decision, text: string): string | null {
+  const kind = VALUE_KIND[d.id];
+  if (!kind) return null;
+  const vals = [...new Map(settleMatches(text, d.settle).map((m) => [norm(text.slice(m.start, m.end)), text.slice(m.start, m.end)])).values()];
+  return vals.length > 1 ? `two different ${kind}: ${vals.slice(0, 3).map((v) => `"${v}"`).join(' and ')}. Which one?` : null;
+}
+
 export function fromSource(d: Decision, src: Source): Omit<Item, 'byUser'> | null {
-  const settle = firstMatch(src.text, d.settle);
-  const hit = settle ?? firstMatch(src.text, d.mention);
+  const settle = settleMatches(src.text, d.settle)[0] ?? null;
+  const negatedOnly = !settle && !!firstMatch(src.text, d.settle);
+  const hit = settle ?? firstMatch(src.text, d.settle) ?? firstMatch(src.text, d.mention);
   if (!hit) return null;
   const c = clauseAround(src.text, hit.start, hit.end);
   const quote = src.text.slice(c.start, c.end);
   if (!quoteLock(src.text, quote, c.start)) return null; // never happens for code-cut quotes; kept as the rule
   const vague = lexiconHits(quote, c.start);
-  const confirmed = !!settle && vague.length === 0;
-  return {
-    decision: d,
-    status: confirmed ? 'Confirmed' : 'Unclear',
-    quote,
-    sourceId: src.id,
-    start: c.start,
-    vague,
-    reason: confirmed ? '' : vague.length ? `vague: ${vague.map((v) => `"${v.word}" (${v.why})`).join(', ')}` : d.openReason,
-  };
+  const conflict = conflictIn(d, src.text);
+  const unsure = UNSURE.test(quote);
+  const confirmed = !!settle && vague.length === 0 && !conflict && !unsure;
+  let reason = '';
+  if (!confirmed) {
+    if (conflict) reason = conflict;
+    else if (negatedOnly) reason = `the client says what it is not: ${d.openReason}`;
+    else if (unsure) reason = 'the client is not sure yet';
+    else if (vague.length) reason = `vague: ${vague.map((v) => `"${v.word}" (${v.why})`).join(', ')}`;
+    else reason = d.openReason;
+  }
+  return { decision: d, status: confirmed ? 'Confirmed' : 'Unclear', quote, sourceId: src.id, start: c.start, vague, reason, confidence: confirmed ? 'high' : 'low' };
+}
+
+const YES_NO = /^\s*(yes|yeah|yep|yup|ok|okay|sure|fine|no|nope|haan|ha|nahi|ji)\b[\s.!]*$/i;
+
+/**
+ * How an answer typed under a question settles it. Used for the brief and to label matches before they count.
+ * An answer is never Confirmed when the client is unsure, uses a vague word, gives two different values,
+ * says only "yes" to an either-or question, or gives no date or amount where one is needed.
+ */
+export function judgeAnswer(d: Decision, text: string, offset = 0): { status: 'Confirmed' | 'Unclear'; confidence: Confidence; reason: string; vague: LexiconHit[] } {
+  const vague = lexiconHits(text, offset);
+  const conflict = conflictIn(d, text);
+  const settles = settleMatches(text, d.settle).length > 0;
+  if (UNSURE.test(text)) return { status: 'Unclear', confidence: 'low', reason: 'the client is not sure yet', vague };
+  if (conflict) return { status: 'Unclear', confidence: 'low', reason: conflict, vague };
+  if (vague.length) return { status: 'Unclear', confidence: 'low', reason: `vague: ${vague.map((v) => `"${v.word}" (${v.why})`).join(', ')}`, vague };
+  if (YES_NO.test(text) && /\bor\b/i.test(d.question)) return { status: 'Unclear', confidence: 'low', reason: 'a yes or no to a question with two options does not say which', vague };
+  if (VALUE_KIND[d.id] && !settles) return { status: 'Unclear', confidence: 'low', reason: `partly answered: ${d.openReason}`, vague };
+  return { status: 'Confirmed', confidence: settles || !d.settle.length ? 'high' : 'check', reason: settles || !d.settle.length ? '' : 'answered in their own words: read it once', vague };
 }
 
 /** An answer typed under a question speaks to that decision. Its own words become the quote. */
@@ -132,23 +196,16 @@ function fromAnswer(d: Decision, src: Source): Omit<Item, 'byUser'> {
   const sent = sentences(text);
   const span = sent.length ? { start: sent[0].start, end: sent[Math.min(sent.length, 2) - 1].end } : { start: 0, end: text.length };
   const quote = text.slice(span.start, span.end);
-  const vague = lexiconHits(quote, span.start);
-  return {
-    decision: d,
-    status: vague.length ? 'Unclear' : 'Confirmed',
-    quote,
-    sourceId: src.id,
-    start: span.start,
-    vague,
-    reason: vague.length ? `vague: ${vague.map((v) => `"${v.word}" (${v.why})`).join(', ')}` : '',
-  };
+  // Judge the whole answer, so "Rs 15,000. Or maybe Rs 25,000." is caught even past the quoted part.
+  const j = judgeAnswer(d, text);
+  return { decision: d, status: j.status, quote, sourceId: src.id, start: span.start, vague: lexiconHits(quote, span.start), reason: j.reason, confidence: j.confidence };
 }
 
 export function review(request: string, map: DecisionMap, answers: Answer[] = [], edits: Record<string, UserEdit> = {}): Review {
   const sources: Source[] = [{ id: 'request', label: 'the request', text: request }];
   const items: Item[] = map.decisions.map((d) => {
     let item: Omit<Item, 'byUser'> =
-      fromSource(d, sources[0]) ?? { decision: d, status: 'Missing', quote: null, sourceId: null, start: -1, vague: [], reason: d.openReason };
+      fromSource(d, sources[0]) ?? { decision: d, status: 'Missing', quote: null, sourceId: null, start: -1, vague: [], reason: d.openReason, confidence: 'low' };
     // Later answers to this decision replace earlier ones.
     answers
       .filter((a) => a.decisionId === d.id && a.text.trim())
@@ -189,6 +246,40 @@ export function review(request: string, map: DecisionMap, answers: Answer[] = []
   };
 }
 
+export interface ScoreRow {
+  label: string;
+  mustKnow: boolean;
+  weight: number;
+  status: Status;
+  earned: number;
+  why: string;
+}
+
+/** Every decision's share of the score. Must-know decisions count double. */
+export function readinessBreakdown(r: Review): ScoreRow[] {
+  return r.items.map((i) => {
+    const settled = i.status === 'Confirmed' || i.status === 'Not needed';
+    return {
+      label: i.decision.label,
+      mustKnow: i.decision.weight === 2,
+      weight: i.decision.weight,
+      status: i.status,
+      earned: settled ? i.decision.weight : 0,
+      why: i.status === 'Confirmed' ? 'answered' : i.status === 'Not needed' ? 'marked not needed by you' : i.reason,
+    };
+  });
+}
+
+/** Why the brief is or is not ready to quote, in one or two plain sentences. */
+export function readyWhy(r: Review): string {
+  const must = r.items.filter((i) => i.decision.weight === 2);
+  if (r.readyToQuote) {
+    const skipped = must.filter((i) => i.status === 'Not needed').map((i) => i.decision.label.toLowerCase());
+    return `All ${must.length} must-know decisions are settled${skipped.length ? ` (you marked ${skipped.join(', ')} as not needed)` : ''}. The ${r.readiness}% is how complete the whole brief is; the smaller open details do not change the price or the date.`;
+  }
+  return `Not ready while a must-know decision is open: ${r.blockingOpen.map((i) => `${i.decision.label.toLowerCase()} (${i.reason})`).join('; ')}. The ${r.readiness}% only says how complete the brief is. It never makes a brief ready to quote on its own.`;
+}
+
 export function readinessLine(r: Review): string {
   const open = r.blockingOpen.map((i) => i.decision.label.toLowerCase());
   if (r.readyToQuote) return `Readiness ${r.readiness}%. Every blocking decision is settled: ready to quote.`;
@@ -196,10 +287,12 @@ export function readinessLine(r: Review): string {
 }
 
 export interface BriefRow {
+  id: string;
   field: string;
   value: string;
   source: string;
   confirmed: boolean;
+  check?: boolean; // answered in the client's own words: worth reading once
 }
 
 /** The brief template reads Confirmed items only. Everything else reads "To be confirmed". */
@@ -207,11 +300,12 @@ export function brief(r: Review): BriefRow[] {
   return r.items.map((i) => {
     if (i.status === 'Confirmed' && i.quote) {
       const src = r.sources.find((s) => s.id === i.sourceId);
-      return { field: i.decision.briefField, value: `"${i.quote}"`, source: src ? src.label : 'the request', confirmed: true };
+      return { id: i.decision.id, field: i.decision.briefField, value: `"${i.quote}"`, source: src ? src.label : 'the request', confirmed: true, check: i.confidence === 'check' };
     }
-    if (i.status === 'Not needed') return { field: i.decision.briefField, value: 'Not needed', source: 'marked by you', confirmed: true };
+    if (i.status === 'Not needed') return { id: i.decision.id, field: i.decision.briefField, value: 'Not needed', source: 'marked by you', confirmed: true };
     const q = r.questions.find((x) => x.item === i);
     return {
+      id: i.decision.id,
       field: i.decision.briefField,
       value: i.quote ? `To be confirmed (the client wrote "${i.quote}")` : 'To be confirmed',
       source: q ? `question ${q.n}` : 'open',
@@ -243,11 +337,17 @@ const plain = (s: string) => PLAIN[s] ?? s;
 
 export function changes(before: Review, after: Review): string[] {
   const out: string[] = [];
-  after.items.forEach((a, idx) => {
-    const b = before.items[idx];
+  after.items.forEach((a) => {
+    const b = before.items.find((x) => x.decision.id === a.decision.id);
+    if (!b) {
+      out.push(`+ ${a.decision.label}: new decision added`);
+      return;
+    }
     if (a.status !== b.status) {
       const what = a.status === 'Confirmed' && a.quote ? `${plain(a.status)}: "${a.quote}"` : plain(a.status);
       out.push(`+ ${a.decision.label}: ${plain(b.status)} → ${what}`);
+    } else if (a.status === 'Confirmed' && b.status === 'Confirmed' && a.quote !== b.quote) {
+      out.push(`! ${a.decision.label} changed: "${b.quote}" → "${a.quote}"`);
     } else if (a.sourceId !== b.sourceId && a.quote) {
       // The client answered, but the answer did not settle it. Say so rather than hide it.
       out.push(`= ${a.decision.label}: still ${plain(a.status).toLowerCase()}, answer "${a.quote}"${a.reason ? ` (${a.reason})` : ''}`);

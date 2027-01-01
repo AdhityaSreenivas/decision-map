@@ -16,6 +16,13 @@ const WORDS: Array<[string, string]> = [
   ['flexible', 'money'], ['not too much', 'money'], ['reasonable', 'money'], ['affordable', 'money'], ['cheap', 'money'],
   ['around', 'number'], ['approx', 'number'], ['approximately', 'number'], ['roughly', 'number'], ['about', 'number'],
   ['few', 'number'], ['some', 'number'], ['many', 'number'], ['lots of', 'number'],
+  // Hinglish, in the spellings clients use
+  ['jaldi', 'date'], ['jldi', 'date'], ['jaldi se', 'date'], ['turant', 'date'],
+  ['simple sa', 'look'], ['achha sa', 'look'], ['acha sa', 'look'], ['accha sa', 'look'], ['badhiya', 'look'], ['sundar', 'look'],
+  ['thoda', 'number'], ['kuch', 'number'], ['bahut', 'number'], ['sasta', 'money'], ['saste', 'money'], ['kam budget', 'money'], ['budget kam', 'money'],
+  // Devanagari
+  ['जल्दी', 'date'], ['तुरंत', 'date'], ['सस्ता', 'money'], ['सस्ते', 'money'], ['थोड़ा', 'number'], ['कुछ', 'number'], ['बहुत', 'number'],
+  ['बढ़िया', 'look'], ['सुंदर', 'look'], ['अच्छा सा', 'look'], ['सिंपल', 'look'], ['मॉडर्न', 'look'],
 ];
 
 const WHY: Record<string, string> = {
@@ -35,7 +42,7 @@ export interface LexiconHit {
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const ENTRIES = WORDS.map(([w, kind]) => ({ w, why: WHY[kind], re: new RegExp(`(?<![\\p{L}\\p{N}])${escape(w)}(?![\\p{L}\\p{N}])`, 'giu') })).sort(
+const ENTRIES = WORDS.map(([w, kind]) => ({ w, why: WHY[kind], re: new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${escape(w)}(?![\\p{L}\\p{M}\\p{N}])`, 'giu') })).sort(
   (a, b) => b.w.length - a.w.length,
 );
 

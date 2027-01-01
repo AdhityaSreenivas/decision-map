@@ -543,3 +543,29 @@ html { overflow-x: clip; }
   .band-ring svg { width: 110px; height: 110px; }
   .band-text .btn { width: 100%; justify-content: center; text-align: center; }
 }
+
+/* quality pass: confidence, reply extras, score, deliverables, approval, own decisions */
+.tiny { font-size: 11.5px; }
+.conf { display: inline-block; font: 700 10.5px/1 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: .04em; padding: 4px 6px; border: 1.5px solid var(--forest); margin-left: 6px; }
+.conf.high { background: #d4e96b; } .conf.check { background: #ffe08a; } .conf.low { background: #f8c3b5; }
+.confnote { display: block; font-weight: 500; color: #5d6f66; margin-top: 4px; font-size: 12.5px; }
+.why.chk { color: #6b5200; }
+.extras .xlist { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
+.extras .xlist li { border: 2px solid var(--forest); padding: 12px 14px; background: #fffaf0; }
+.extras .xlist li.x-changes { background: #ffe4da; }
+.extras .xk { display: block; font: 700 11px/1.2 'JetBrains Mono', monospace; text-transform: uppercase; margin-bottom: 4px; }
+.extras q { display: block; margin: 6px 0 10px; font-style: italic; }
+.ans.chg { border-left: 6px solid var(--coral); padding-left: 10px; }
+.score summary { cursor: pointer; }
+.score-t td:nth-child(2) { white-space: nowrap; font-family: 'JetBrains Mono', monospace; }
+.dlv small, .tbl td small { display: block; color: #5d6f66; font-style: italic; }
+.appr .warnbox { border: 2px solid var(--forest); background: #ffe4da; padding: 12px 14px; margin: 10px 0; }
+.appr .warnbox ul { margin: 6px 0 0; padding-left: 18px; }
+.appr input, .clist input:not([type]) { border: 2px solid var(--forest); padding: 7px 9px; font: inherit; background: #fff; }
+.clist { list-style: none; padding: 0; margin: 10px 0 16px; display: grid; gap: 10px; }
+.clist li { display: grid; grid-template-columns: 1fr 2fr; gap: 6px 10px; align-items: center; border-bottom: 1px dashed var(--forest); padding-bottom: 10px; }
+.clist li > :nth-child(n+3) { grid-column: auto; }
+.btn.danger { background: var(--coral); color: var(--forest); }
+.link.danger { color: #b3361b; }
+@media (max-width: 600px) { .clist li { grid-template-columns: 1fr; } .dlv .tbl th:nth-child(4), .dlv .tbl td:nth-child(4) { display: none; } }
+:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }

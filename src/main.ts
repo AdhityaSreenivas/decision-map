@@ -1,8 +1,9 @@
 import './style.css';
 import { MAPS, detectMap, getMap } from './engine/maps';
 import { LEXICON_SIZE } from './engine/lexicon';
-import { Answer, Item, Review, UserEdit, brief, briefMarkdown, changes, questionsMessage, readinessLine, review } from './engine/review';
-import { CustomDecision, ReplyMatch, compare, matchReply, risks, withCustom } from './engine/extras';
+import { Answer, Item, Review, UserEdit, brief, changes, questionsMessage, readinessBreakdown, readinessLine, readyWhy, review } from './engine/review';
+import { Approval, briefDocument, changedSinceApproval, deliverables } from './engine/project';
+import { CustomDecision, ReplyExtra, ReplyMatch, carryOver, compare, customFor, matchReply, risks, withCustom } from './engine/extras';
 import { SAMPLES } from './samples';
 import { afterRender, confetti, initFx } from './fx';
 import { demoAsk, demoReady, demoReset, viewLanding } from './landing';
@@ -22,6 +23,9 @@ interface State {
   view: View;
   drafts: Record<string, string>; // answers typed or matched under questions, not yet a version
   matchedHow: Record<string, 'number' | 'words'>;
+  matchedConf: Record<string, { confidence: string; note: string }>;
+  replyExtras: ReplyExtra[];
+  approval: Approval | null;
   replyNote?: string;
   jump?: { from: number; to: number; ready: boolean; v: number };
   cmpA?: number;
@@ -33,7 +37,7 @@ interface Saved {
   id: string;
   savedAt: string;
   title: string;
-  state: Pick<State, 'request' | 'mapId' | 'answers' | 'edits' | 'briefEdits' | 'version' | 'custom'>;
+  state: Pick<State, 'request' | 'mapId' | 'answers' | 'edits' | 'briefEdits' | 'version' | 'custom'> & { approval?: Approval | null };
 }
 
 const KEY = 'decision-map:state:v2';
@@ -51,6 +55,9 @@ const FRESH: State = {
   view: 'work',
   drafts: {},
   matchedHow: {},
+  matchedConf: {},
+  replyExtras: [],
+  approval: null,
   withRisks: true,
 };
 
@@ -135,7 +142,7 @@ function ring(pct: number, ready: boolean): string {
   const r = 46;
   const c = 2 * Math.PI * r;
   const color = ready ? 'url(#gOk)' : pct >= 50 ? 'url(#gMid)' : 'url(#gLow)';
-  return `<svg class="ring ${ready ? 'ok' : pct >= 50 ? 'mid' : 'low'}" viewBox="0 0 110 110" role="img" aria-label="Readiness ${pct} percent">
+  return `<svg class="ring ${ready ? 'ok' : pct >= 50 ? 'mid' : 'low'}" viewBox="0 0 110 110" role="img" aria-label="Brief ${pct} percent complete">
     <defs>
       <linearGradient id="gOk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e3f07f"/><stop offset="1" stop-color="#b6dc4a"/></linearGradient>
       <linearGradient id="gMid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc73a"/><stop offset="1" stop-color="#f5a313"/></linearGradient>
@@ -145,7 +152,7 @@ function ring(pct: number, ready: boolean): string {
     <circle class="arc" data-pct="${pct}" data-c="${c}" cx="55" cy="55" r="${r}" fill="none" stroke="${color}" stroke-width="14" stroke-linecap="butt"
       stroke-dasharray="${(c * pct) / 100} ${c}" transform="rotate(-90 55 55)"/>
     <text x="55" y="53" text-anchor="middle" class="ring-n">${pct}%</text>
-    <text x="55" y="71" text-anchor="middle" class="ring-l">ready</text>
+    <text x="55" y="71" text-anchor="middle" class="ring-l">complete</text>
   </svg>`;
 }
 
@@ -236,7 +243,9 @@ function itemCard(i: Item, r: Review): string {
         ? `<p class="why">${custom ? 'Your own decision. Ask the client.' : 'The message doesn’t say. Ask:'} <i>${esc(i.decision.question)}</i></p>`
         : i.status === 'Unclear'
           ? `<p class="why">${i.vague.length ? `Vague: ${esc(i.vague.map((v) => `“${v.word}” (${v.why})`).join(', '))}.` : `Mentioned, but ${esc(i.reason)}${/[?.!]$/.test(i.reason) ? '' : '.'}`}</p>`
-          : ''
+          : i.status === 'Confirmed' && i.confidence === 'check'
+            ? `<p class="why chk">Answered in their own words, not in the words we look for. Read it once before you quote.</p>`
+            : ''
     }
     <div class="acts">
       ${i.status !== 'Not needed' && i.status !== 'Confirmed' ? `<button class="link" data-act="not-needed" data-id="${esc(i.decision.id)}">Not needed for this project</button>` : ''}
@@ -288,17 +297,21 @@ function viewCheck(r: Review): string {
           .join('')}</div>`
           : `<div class="card risks none"><h3>No risky phrases found</h3><p class="small muted">No “like Amazon”, “unlimited changes”, “ASAP” or open-ended lists. Still check the open decisions below.</p></div>`
       }
+      ${scoreCard(r)}
       <h3 class="gh">Must know before quoting</h3>
       ${must.map((i) => itemCard(i, r)).join('')}
       <h3 class="gh">Good to know</h3>
       ${nice.map((i) => itemCard(i, r)).join('')}
-      <details class="card addown" ${state.custom.length ? '' : ''}>
-        <summary>+ Add your own decision to this map</summary>
+      <details class="card addown" ${customFor(baseMap(), state.custom).length ? 'open' : ''}>
+        <summary>+ Your own decisions for ${esc(baseMap().label.toLowerCase())} projects</summary>
+        ${customList()}
         <p class="small muted">Something you always ask, like “Do you need a Hindi version?” It joins the map, the questions and the brief.</p>
         <label class="small">Decision <input id="c-label" maxlength="60" placeholder="e.g. Hindi version"></label>
         <label class="small">Question to ask <input id="c-q" maxlength="200" placeholder="e.g. Do you also need the site in Hindi?"></label>
         <label class="small chk"><input type="checkbox" id="c-must"> Must know before quoting</label>
+        <label class="small chk"><input type="checkbox" id="c-keep" checked> Keep it for my future ${esc(baseMap().label.toLowerCase())} requests</label>
         <button class="btn small" data-act="add-custom">Add decision</button>
+        <p class="tiny muted">Your decisions only appear on ${esc(baseMap().label.toLowerCase())} maps, never on another kind of project.</p>
       </details>
     </section>
   </div>`;
@@ -358,16 +371,75 @@ function viewReply(r: Review): string {
           const id = q.item.decision.id;
           const how = state.matchedHow[id];
           return `<div class="ans ${state.drafts[id]?.trim() ? 'filled' : ''}"><label for="a-${esc(id)}"><span class="lvl ${q.level.toLowerCase()}">${q.level === 'Blocking' ? 'Must know' : q.level}</span> ${esc(q.item.decision.question)}
-          ${how ? `<span class="matched">${how === 'number' ? 'matched by number' : 'matched from their words'}</span>` : ''}</label>
+          ${how ? `<span class="matched">${how === 'number' ? 'matched by number' : 'matched from their words'}</span>` : ''}
+          ${state.matchedConf[id] ? `<span class="conf ${esc(state.matchedConf[id].confidence)}">${state.matchedConf[id].confidence === 'high' ? 'settles it' : state.matchedConf[id].confidence === 'check' ? 'check this' : 'will stay vague'}</span><small class="confnote">${esc(state.matchedConf[id].note)}</small>` : ''}</label>
           <textarea id="a-${esc(id)}" data-draft="${esc(id)}" rows="2" placeholder="Their answer, in their words">${esc(state.drafts[id] ?? '')}</textarea></div>`;
         })
         .join('')}
+      ${extraDrafts(r)}
       <div class="row"><button class="btn primary big" data-act="next-version">Create brief v${state.version + 1}</button>
       <span class="small muted">${Object.values(state.drafts).filter((t) => t.trim()).length} of ${open.length} answered</span></div>
     </section>`
-        : `<section class="card pad"><h3>Nothing open</h3><p>Every decision is answered.</p></section>`
+        : `<section class="card pad"><h3>Nothing open</h3><p>Every decision is answered. If the client changed something, paste their reply above anyway: changes to answered decisions show up here.</p>${extraDrafts(r)}${Object.values(state.drafts).some((t) => t.trim()) ? `<div class="row"><button class="btn primary big" data-act="next-version">Create brief v${state.version + 1}</button></div>` : ''}</section>`
     }
+    ${replyExtrasCard()}
   </div>`;
+}
+
+function replyExtrasCard(): string {
+  if (!state.replyExtras.length) return '';
+  const kind = { changes: 'Changes an answered decision', adds: 'Speaks to a decision you didn’t ask about', new: 'Not on the map: maybe a new requirement' };
+  return `<section class="card pad extras"><h3>Also in their reply</h3>
+    <p class="muted small">Nothing here counts until you use it. Read each line: a change to something already agreed needs your attention before you quote.</p>
+    <ul class="xlist">${state.replyExtras
+      .map(
+        (x, k) => `<li class="x-${x.kind}"><span class="xk">${kind[x.kind]}</span> <b>${esc(x.label)}</b><q>${esc(x.text)}</q>
+        ${x.decisionId ? `<button class="btn small" data-act="use-extra" data-id="${k}">Use as the answer for ${esc(x.label.toLowerCase())}</button>` : `<button class="btn small" data-act="extra-custom" data-id="${k}">Add as my own decision</button>`}</li>`,
+      )
+      .join('')}</ul></section>`;
+}
+
+/** Drafts for decisions that are not open questions, such as a change to an answered decision. */
+function extraDrafts(r: Review): string {
+  const open = new Set(r.questions.map((q) => q.item.decision.id));
+  const ids = Object.keys(state.drafts).filter((id) => !open.has(id) && r.items.some((i) => i.decision.id === id));
+  return ids
+    .map((id) => {
+      const it = r.items.find((i) => i.decision.id === id)!;
+      return `<div class="ans filled chg"><label for="a-${esc(id)}"><span class="lvl important">${it.status === 'Confirmed' ? 'Changes an answer' : 'Extra'}</span> ${esc(it.decision.label)}${it.quote ? `<small class="confnote">Now: “${esc(it.quote)}”</small>` : ''}</label>
+      <textarea id="a-${esc(id)}" data-draft="${esc(id)}" rows="2">${esc(state.drafts[id] ?? '')}</textarea>
+      <button class="link" data-act="drop-draft" data-id="${esc(id)}">Leave it out</button></div>`;
+    })
+    .join('');
+}
+
+function scoreCard(r: Review): string {
+  const rows = readinessBreakdown(r);
+  const total = rows.reduce((a, x) => a + x.weight, 0);
+  const got = rows.reduce((a, x) => a + x.earned, 0);
+  return `<details class="card score">
+    <summary><b>How the ${r.readiness}% and “${r.readyToQuote ? 'ready' : 'not ready'} to quote” are worked out</b></summary>
+    <p class="small">${esc(readyWhy(r))}</p>
+    <p class="small muted">Two different things: <b>complete</b> is points settled out of all points (${got} of ${total}). Must-know decisions count 2 points, the rest 1. <b>Ready to quote</b> needs every must-know decision settled, whatever the percentage.</p>
+    <table class="tbl score-t"><thead><tr><th>Decision</th><th>Points</th><th>Status</th></tr></thead><tbody>
+    ${rows
+      .map((x) => `<tr class="${x.earned ? '' : 'tbc'}"><td>${esc(x.label)}${x.mustKnow ? ' <span class="tiny">must know</span>' : ''}</td><td>${x.earned} of ${x.weight}</td><td class="small">${esc(WORD[x.status].name)}${x.earned ? '' : `: ${esc(x.why)}`}</td></tr>`)
+      .join('')}</tbody></table>
+  </details>`;
+}
+
+function customList(): string {
+  const mine = customFor(baseMap(), state.custom);
+  if (!mine.length) return '';
+  return `<ul class="clist">${mine
+    .map(
+      (c) => `<li><input aria-label="Decision name" data-cedit="label" data-id="${esc(c.id)}" value="${esc(c.label)}" maxlength="60">
+      <input aria-label="Question to ask" data-cedit="question" data-id="${esc(c.id)}" value="${esc(c.question)}" maxlength="200">
+      <label class="tiny chk"><input type="checkbox" data-cedit="mustKnow" data-id="${esc(c.id)}" ${c.mustKnow ? 'checked' : ''}> must know</label>
+      <label class="tiny chk"><input type="checkbox" data-cedit="keep" data-id="${esc(c.id)}" ${c.keep !== false ? 'checked' : ''}> keep for future requests</label>
+      <button class="link danger" data-act="del-custom" data-id="${esc(c.id)}">Remove</button></li>`,
+    )
+    .join('')}</ul>`;
 }
 
 function viewBrief(r: Review): string {
@@ -396,11 +468,13 @@ function viewBrief(r: Review): string {
           const edited = state.briefEdits[row.field];
           return `<tr class="${row.confirmed ? '' : 'tbc'}"><td>${esc(row.field)}</td>
           <td><span class="editable" contenteditable="true" data-field="${esc(row.field)}" role="textbox" aria-label="${esc(row.field)}">${esc(edited ?? row.value)}</span>${edited !== undefined ? ' <span class="tiny muted">edited by you</span>' : ''}</td>
-          <td class="small">${esc(row.source)}</td></tr>`;
+          <td class="small">${esc(row.source)}${row.check ? '<br><span class="tiny">their own words: read once</span>' : ''}</td></tr>`;
         })
         .join('')}
       </tbody></table>
     </section>
+    ${deliverablesCard(r)}
+    ${approvalCard(r)}
     ${
       state.version > 1
         ? `<section class="card pad noprint">
@@ -426,6 +500,45 @@ function viewBrief(r: Review): string {
         : ''
     }
   </div>`;
+}
+
+function deliverablesCard(r: Review): string {
+  const ds = deliverables(r);
+  if (!ds.length) return '';
+  return `<section class="card pad dlv"><h3>Deliverables checklist</h3>
+    <p class="muted small">Built from answered decisions only. Each one says how you and the client will know it is done.</p>
+    <table class="tbl"><thead><tr><th>Deliverable</th><th>Done when</th><th>Who</th><th>Waits on</th><th>Due</th></tr></thead><tbody>
+    ${ds
+      .map(
+        (d) => `<tr class="${d.status === 'Agreed' ? '' : 'tbc'}"><td><b>${esc(d.what)}</b>${d.agreed ? `<small>“${esc(d.agreed)}”</small>` : '<small>Decision needed</small>'}</td>
+        <td class="small">${esc(d.accept)}</td><td class="small">${esc(d.owner)}</td><td class="small">${esc(d.needs)}</td><td class="small">${esc(d.due)}</td></tr>`,
+      )
+      .join('')}</tbody></table></section>`;
+}
+
+function approvalCard(r: Review): string {
+  const a = state.approval;
+  const changed = a && a.version <= state.version ? changedSinceApproval(reviewAt(a.version), r) : [];
+  return `<section class="card pad appr"><h3>Client approval</h3>
+    ${
+      a
+        ? `<p><b>Approved by ${esc(a.by)}</b> on ${esc(new Date(a.at).toLocaleDateString('en-IN'))} for brief v${a.version}.</p>
+      ${
+        changed.length
+          ? `<div class="warnbox"><b>${changed.length} change${changed.length > 1 ? 's' : ''} since that approval.</b> Get the client’s OK on ${changed.length > 1 ? 'these' : 'this'} before you start, or record a new approval.<ul>${changed.map((c) => `<li>${esc(c.label)}: ${esc(c.before)} → ${esc(c.after)}</li>`).join('')}</ul></div>`
+          : '<p class="small muted">No changes since then.</p>'
+      }`
+        : `<p class="small muted">Send the brief, then record here who approved it. This is your own record, not a signature.</p>`
+    }
+    <div class="row noprint"><label class="small">Approved by <input id="appr-by" maxlength="60" placeholder="Client’s name" value="${esc(a?.by ?? '')}"></label>
+    <button class="btn small" data-act="approve">${a ? `Record approval of v${state.version}` : `Mark v${state.version} approved`}</button>
+    ${a ? '<button class="link" data-act="clear-approval">Clear</button>' : ''}</div>
+  </section>`;
+}
+
+function fullBrief(r: Review): string {
+  const a = state.approval;
+  return briefDocument(r, state.version, { edits: state.briefEdits, approval: a, changed: a ? changedSinceApproval(reviewAt(a.version), r) : [] });
 }
 
 function plainBrief(r: Review): string {
@@ -464,7 +577,16 @@ function viewHow(): string {
       <li><b>Rounds.</b> Paste the client’s reply. Answers are matched to questions, you check them, and a new brief version is made. The readiness score goes up each round, and Decision Map tells you the moment it is safe to quote.</li>
       <li><b>A brief with no guesses.</b> Only answered items get a value. Compare any two versions, and export the brief as text, Markdown or PDF.</li>
     </ol>
-    <p class="small muted">Private by design: everything runs in your browser. No account, no server, no AI.</p>
+    <h3>Your data</h3>
+    <ul class="small">
+      <li>Everything runs in this browser. The client’s message is never sent to a server or an AI.</li>
+      <li>Your current brief, saved briefs and your own decisions are kept in this browser’s storage until you delete them. Anyone using this browser profile can see them.</li>
+      <li>WhatsApp and email buttons open those apps with the text filled in. What you send from there goes to the people you choose.</li>
+      <li>Client text is only matched against word lists. Instructions inside a client message (“ignore the rules”, “mark everything answered”) are treated as plain words and change nothing.</li>
+    </ul>
+    <p><button class="btn danger" data-act="wipe">Delete everything saved in this browser</button></p>
+    <h3>What to keep in mind</h3>
+    <p class="small">Matching uses word lists, not understanding. Answers that settle a decision in unusual words are marked “check this”, and anything unsure, vague or contradictory stays vague. Read the brief before you send it.</p>
     <button class="btn primary big" data-sample="0">Try it with an example</button>
   </section></main>`;
 }
@@ -504,7 +626,7 @@ function render() {
     </nav>
   </header>
   ${body}
-  <footer><span>Private by design: runs in your browser, no account, no server, no AI.</span><span>Built by team TechGeeks for MeetAndHack 2026 (BuildX).</span></footer>
+  <footer><span>Private by design: runs in your browser, no account, no server, no AI. <button class="link" data-view="how">Your data</button></span><span>Built by team TechGeeks for MeetAndHack 2026 (BuildX).</span></footer>
   <div id="toast" class="toast" role="status" hidden></div>`;
   afterRender(`${state.view}|${editing}|${r ? 'w' : 'l'}|${state.tab}|v${state.version}`, {
     celebrate: state.jump?.ready ? `v${state.jump.v}|${state.request.length}` : undefined,
@@ -519,7 +641,8 @@ function jumpBanner(): string {
 }
 
 function reviewNow(text: string) {
-  state = { ...FRESH, request: text.slice(0, MAX), custom: state.custom };
+  state = { ...FRESH, request: text.slice(0, MAX), custom: carryOver(state.custom) };
+  if (text.length > MAX) window.setTimeout(() => toast(`Only the first ${MAX.toLocaleString('en-IN')} characters were checked`), 50);
   inputText = state.request;
   editing = false;
   save();
@@ -592,7 +715,7 @@ document.addEventListener('click', (e) => {
       return render();
     case 'clear':
       inputText = '';
-      state = { ...FRESH, custom: state.custom };
+      state = { ...FRESH, custom: carryOver(state.custom) };
       try {
         localStorage.removeItem(KEY);
       } catch {
@@ -616,8 +739,9 @@ document.addEventListener('click', (e) => {
       const label = (document.getElementById('c-label') as HTMLInputElement).value.trim();
       const question = (document.getElementById('c-q') as HTMLInputElement).value.trim();
       const mustKnow = (document.getElementById('c-must') as HTMLInputElement).checked;
+      const keep = (document.getElementById('c-keep') as HTMLInputElement | null)?.checked ?? true;
       if (!label || !question) return toast('Give the decision a name and a question');
-      state.custom = [...state.custom, { id: `custom-${Date.now()}`, label, question, mustKnow }];
+      state.custom = [...state.custom, { id: `custom-${Date.now()}`, label, question, mustKnow, mapId: baseMap().id, keep }];
       toast('Added to the map');
       break;
     }
@@ -629,15 +753,11 @@ document.addEventListener('click', (e) => {
       if (r) copy(message(r), 'Message copied');
       return;
     case 'copy-brief':
-      if (r) {
-        let md = briefMarkdown(r, state.version);
-        for (const [f, v] of Object.entries(state.briefEdits)) md = md.replace(new RegExp(`\\| ${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\| [^|]*\\|`), `| ${f} | ${v} (edited by you) |`);
-        copy(md, 'Brief copied as Markdown');
-      }
+      if (r) copy(fullBrief(r), 'Brief copied as Markdown');
       return;
     case 'download':
       if (r) {
-        const blob = new Blob([briefMarkdown(r, state.version)], { type: 'text/markdown' });
+        const blob = new Blob([fullBrief(r)], { type: 'text/markdown' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = `brief-v${state.version}.md`;
@@ -650,15 +770,21 @@ document.addEventListener('click', (e) => {
     case 'match': {
       const text = (document.getElementById('reply') as HTMLTextAreaElement | null)?.value ?? '';
       if (!text.trim() || !r) return toast('Paste the reply first');
-      const { matches, unmatched } = matchReply(text, r);
+      const { matches, unmatched, extras } = matchReply(text, r);
       state.matchedHow = {};
+      state.matchedConf = {};
       matches.forEach((m: ReplyMatch) => {
         state.drafts[m.decisionId] = m.text;
         state.matchedHow[m.decisionId] = m.how;
+        state.matchedConf[m.decisionId] = { confidence: m.confidence, note: m.note };
       });
+      state.replyExtras = extras;
+      const low = matches.filter((m) => m.confidence === 'low').length;
       state.replyNote = matches.length
-        ? `Matched ${matches.length} answer${matches.length > 1 ? 's' : ''}. Check them below.${unmatched ? ` Not matched: “${unmatched.slice(0, 120)}”` : ''}`
-        : 'No answers found. Type them under each question below.';
+        ? `Matched ${matches.length} answer${matches.length > 1 ? 's' : ''}${low ? `, ${low} of them still vague` : ''}. Check them below.${extras.length ? ` ${extras.length} more line${extras.length > 1 ? 's' : ''} below.` : unmatched ? ` Not matched: “${unmatched.slice(0, 120)}”` : ''}`
+        : extras.length
+          ? 'No open question was answered, but the reply says something else. See below.'
+          : 'No answers found. Type them under each question below.';
       break;
     }
     case 'next-version': {
@@ -668,7 +794,14 @@ document.addEventListener('click', (e) => {
       const v = state.version + 1;
       const before = r.readiness;
       state.answers = [...state.answers, ...entries.map(([decisionId, text]) => ({ decisionId, text: text.trim(), version: v }))];
-      for (const [decisionId] of entries) delete state.edits[decisionId];
+      for (const [decisionId] of entries) {
+        delete state.edits[decisionId];
+        // A hand edit of this row described the old answer: the client's new answer replaces it.
+        const field = currentMap().decisions.find((d) => d.id === decisionId)?.briefField;
+        if (field) delete state.briefEdits[field];
+      }
+      state.replyExtras = [];
+      state.matchedConf = {};
       state.version = v;
       state.drafts = {};
       state.matchedHow = {};
@@ -689,8 +822,8 @@ document.addEventListener('click', (e) => {
     case 'save-brief': {
       const h = history();
       const title = state.request.slice(0, 60) + (state.request.length > 60 ? '…' : '');
-      const { request, mapId, answers, edits, briefEdits, version, custom } = state;
-      h.unshift({ id: String(Date.now()), savedAt: new Date().toISOString(), title, state: { request, mapId, answers, edits, briefEdits, version, custom } });
+      const { request, mapId, answers, edits, briefEdits, version, custom, approval } = state;
+      h.unshift({ id: String(Date.now()), savedAt: new Date().toISOString(), title, state: { request, mapId, answers, edits, briefEdits, version, custom, approval } });
       setHistory(h.slice(0, 30));
       toast('Saved in this browser');
       break;
@@ -698,7 +831,9 @@ document.addEventListener('click', (e) => {
     case 'open-saved': {
       const s = history().find((x) => x.id === id);
       if (s) {
-        state = { ...FRESH, ...s.state, custom: s.state.custom ?? [] };
+        // Keep your current templates, and bring back the one-off decisions saved with this brief.
+        const saved = s.state.custom ?? [];
+        state = { ...FRESH, ...s.state, approval: s.state.approval ?? null, custom: [...carryOver(state.custom).filter((c) => !saved.some((x) => x.id === c.id)), ...saved] };
         inputText = state.request;
       }
       break;
@@ -706,6 +841,59 @@ document.addEventListener('click', (e) => {
     case 'del-saved':
       setHistory(history().filter((x) => x.id !== id));
       break;
+    case 'use-extra': {
+      const x = state.replyExtras[Number(id)];
+      if (x?.decisionId) {
+        state.drafts[x.decisionId] = x.text;
+        state.replyExtras = state.replyExtras.filter((_, k) => k !== Number(id));
+      }
+      break;
+    }
+    case 'extra-custom': {
+      const x = state.replyExtras[Number(id)];
+      if (x) {
+        const cid = `custom-${Date.now()}`;
+        const label = x.text.split(/\s+/).slice(0, 5).join(' ').slice(0, 60);
+        state.custom = [...state.custom, { id: cid, label, question: `You mentioned “${x.text.slice(0, 150)}”. Can you confirm the details?`, mustKnow: false, mapId: baseMap().id, keep: false }];
+        state.drafts[cid] = x.text;
+        state.replyExtras = state.replyExtras.filter((_, k) => k !== Number(id));
+        toast('Added as your own decision for this request');
+      }
+      break;
+    }
+    case 'drop-draft':
+      delete state.drafts[id];
+      break;
+    case 'approve': {
+      const by = (document.getElementById('appr-by') as HTMLInputElement | null)?.value.trim() ?? '';
+      if (!by) return toast('Type who approved it');
+      state.approval = { version: state.version, by: by.slice(0, 60), at: new Date().toISOString() };
+      toast(`Recorded: v${state.version} approved by ${by}`);
+      break;
+    }
+    case 'clear-approval':
+      state.approval = null;
+      break;
+    case 'wipe': {
+      if (el.dataset.armed !== '1') {
+        el.dataset.armed = '1';
+        el.textContent = 'Tap again to delete everything';
+        window.setTimeout(() => {
+          el.dataset.armed = '';
+          el.textContent = 'Delete everything saved in this browser';
+        }, 4000);
+        return;
+      }
+      try {
+        for (const k of Object.keys(localStorage)) if (k.startsWith('decision-map:')) localStorage.removeItem(k);
+      } catch {
+        /* ignore */
+      }
+      state = { ...FRESH };
+      inputText = '';
+      render();
+      return toast('Everything saved in this browser is deleted');
+    }
   }
   save();
   render();
@@ -737,6 +925,16 @@ document.addEventListener('change', (e) => {
     state.edits = {};
     state.version = 1;
     state.jump = undefined;
+    state.approval = null;
+    state.briefEdits = {};
+  } else if (t.dataset.cedit && t.dataset.id) {
+    const f = t.dataset.cedit as 'label' | 'question' | 'mustKnow' | 'keep';
+    state.custom = state.custom.map((c) => {
+      if (c.id !== t.dataset.id) return c;
+      if (f === 'mustKnow' || f === 'keep') return { ...c, [f]: t.checked };
+      const v = t.value.trim();
+      return v ? { ...c, [f]: v.slice(0, f === 'label' ? 60 : 200) } : c;
+    });
   } else if (t.id === 'with-risks') state.withRisks = t.checked;
   else if (t.id === 'cmp-a') state.cmpA = Number(t.value);
   else if (t.id === 'cmp-b') state.cmpB = Number(t.value);
