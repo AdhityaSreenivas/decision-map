@@ -36,7 +36,7 @@ export function initFx() {
   document.addEventListener(
     'pointerdown',
     (e) => {
-      const b = (e.target as HTMLElement | null)?.closest?.('.btn, .chip, .tile, .steps button, .topnav button') as HTMLElement | null;
+      const b = (e.target as HTMLElement | null)?.closest?.('.btn, .chip, .tile, .steps button, .topnav button, .dm-ask, .sample-tile') as HTMLElement | null;
       if (!b || reduce()) return;
       const r = b.getBoundingClientRect();
       const s = document.createElement('span');
@@ -50,11 +50,42 @@ export function initFx() {
     },
     { passive: true },
   );
+  const clamp = (n: number) => Math.max(0, Math.min(1, n));
   const scroll = () => {
     const h = root.scrollHeight - root.clientHeight;
     root.style.setProperty('--scroll', h > 0 ? String(root.scrollTop / h) : '0');
     root.classList.toggle('scrolled', root.scrollTop > 8);
+    // Scroll story: each phase gets its own 0..1 progress while the section is pinned.
+    const vh = window.innerHeight;
+    document.querySelectorAll<HTMLElement>('.scrub').forEach((sec) => {
+      const r = sec.getBoundingClientRect();
+      const p = clamp(-r.top / Math.max(1, r.height - vh));
+      const phases = sec.querySelectorAll<HTMLElement>('.phase');
+      const n = phases.length;
+      phases.forEach((ph, i) => {
+        const lp = reduce() ? 1 : clamp(p * n - i);
+        ph.style.setProperty('--lp', lp.toFixed(3));
+        ph.classList.toggle('on', Math.min(n - 1, Math.floor(p * n)) === i);
+        const c = ph.querySelector<HTMLElement>('[data-count]');
+        if (c) c.textContent = String(Math.round(Number(c.dataset.count) * Math.min(1, lp * 1.6)));
+      });
+    });
+    // The hero letters drift apart a little as you scroll away.
+    const hero = document.querySelector<HTMLElement>('.poster');
+    if (hero) hero.style.setProperty('--hs', clamp(root.scrollTop / Math.max(1, hero.offsetHeight)).toFixed(3));
   };
+  document.addEventListener(
+    'pointermove',
+    (e) => {
+      const art = document.querySelector<HTMLElement>('.hero-art');
+      if (!art || reduce() || e.pointerType !== 'mouse') return;
+      art.style.setProperty('--tx', `${(e.clientX / window.innerWidth - 0.5) * 24}px`);
+      art.style.setProperty('--ty', `${(e.clientY / window.innerHeight - 0.5) * 18}px`);
+      art.style.setProperty('--rz', `${(e.clientX / window.innerWidth - 0.5) * 6}deg`);
+    },
+    { passive: true },
+  );
+  (window as unknown as { __dmScroll: () => void }).__dmScroll = scroll;
   window.addEventListener('scroll', scroll, { passive: true });
   scroll();
 }
@@ -72,7 +103,7 @@ export function afterRender(key: string, opts: { celebrate?: string } = {}) {
   lastKey = key;
   // Entrance animations play only when the screen changes, not on every small re-render.
   document.body.classList.toggle('calm', !fresh);
-  const els = document.querySelectorAll<HTMLElement>('.reveal');
+  const els = document.querySelectorAll<HTMLElement>('.reveal, .mega, .sample-row');
   if (!fresh || reduce() || typeof IntersectionObserver === 'undefined') {
     els.forEach((el) => el.classList.add('in', 'quiet'));
   } else {
@@ -93,6 +124,8 @@ export function afterRender(key: string, opts: { celebrate?: string } = {}) {
       io!.observe(el);
     });
   }
+
+  (window as unknown as { __dmScroll?: () => void }).__dmScroll?.();
 
   // The readiness ring rolls from its last value.
   const arc = document.querySelector<SVGCircleElement>('.ring .arc');
@@ -132,7 +165,7 @@ export function afterRender(key: string, opts: { celebrate?: string } = {}) {
 }
 
 /** A short burst of confetti from the ring. */
-export function confetti() {
+export function confetti(origin?: Element | null) {
   const cv = document.createElement('canvas');
   cv.className = 'confetti';
   cv.width = window.innerWidth * devicePixelRatio;
@@ -140,10 +173,10 @@ export function confetti() {
   document.body.appendChild(cv);
   const ctx = cv.getContext('2d')!;
   ctx.scale(devicePixelRatio, devicePixelRatio);
-  const ring = document.querySelector('.band-ring')?.getBoundingClientRect();
+  const ring = (origin ?? document.querySelector('.band-ring'))?.getBoundingClientRect();
   const ox = ring ? ring.left + ring.width / 2 : window.innerWidth / 2;
   const oy = ring ? ring.top + ring.height / 2 : window.innerHeight / 3;
-  const colors = ['#0fb59a', '#7ddc4a', '#ffd166', '#ff7a6b', '#4cc9f0', '#ffffff'];
+  const colors = ['#f5b313', '#0c2119', '#f6b8cf', '#bcd8f5', '#f47a5c', '#d4e96b'];
   const parts = Array.from({ length: 140 }, () => {
     const a = Math.random() * Math.PI * 2;
     const v = 4 + Math.random() * 9;
@@ -172,29 +205,3 @@ export function confetti() {
   requestAnimationFrame(step);
 }
 
-/** The landing page's radar: a sweep and blips for the decisions it checks. */
-export function radarSvg(): string {
-  const blips = [
-    { x: 64, y: 30, t: 'Budget', s: 'u' },
-    { x: 78, y: 62, t: 'Pages', s: 'm' },
-    { x: 30, y: 70, t: 'Deadline', s: 'c' },
-    { x: 24, y: 36, t: 'Features', s: 'u' },
-    { x: 70, y: 74, t: 'Photos', s: 'c' },
-    { x: 46, y: 50, t: 'Domain', s: 'm' },
-  ];
-  return `<div class="radar tilt spot" aria-hidden="true">
-    <div class="radar-disc">
-      <span class="rr r1"></span><span class="rr r2"></span><span class="rr r3"></span>
-      <span class="rx"></span><span class="ry"></span>
-      <span class="sweep"></span>
-      ${blips
-        .map((b, i) => `<span class="blip ${b.s}" style="left:${b.x}%;top:${b.y}%;--i:${i}"><i></i><em>${b.t}</em></span>`)
-        .join('')}
-    </div>
-    <div class="radar-card">
-      <small>Readiness</small>
-      <div class="radar-meter"><span></span></div>
-      <b class="radar-state"><span class="s1">Not ready to quote yet</span><span class="s2">✓ Ready to quote</span></b>
-    </div>
-  </div>`;
-}

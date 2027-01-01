@@ -4,7 +4,8 @@ import { LEXICON_SIZE } from './engine/lexicon';
 import { Answer, Item, Review, UserEdit, brief, briefMarkdown, changes, questionsMessage, readinessLine, review } from './engine/review';
 import { CustomDecision, ReplyMatch, compare, matchReply, risks, withCustom } from './engine/extras';
 import { SAMPLES } from './samples';
-import { afterRender, initFx, radarSvg } from './fx';
+import { afterRender, confetti, initFx } from './fx';
+import { demoAsk, demoReady, demoReset, viewLanding } from './landing';
 
 type Tab = 'check' | 'ask' | 'reply' | 'brief';
 type View = 'work' | 'saved' | 'how';
@@ -54,6 +55,8 @@ const FRESH: State = {
 };
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+const LOGO = `<svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.5" y="1.5" width="37" height="37" fill="#0c2119"/><path class="lf" d="M8 12 L16 9 L24 12 L32 9 V29 L24 32 L16 29 L8 32 Z" fill="#f5b313" stroke="#f5b313" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 9 V29 M24 12 V32" stroke="#0c2119" stroke-width="2"/><circle class="lp" cx="27.5" cy="17" r="4.2" fill="#f47a5c" stroke="#0c2119" stroke-width="2"/></svg>`;
 
 // Plain words for statuses. The engine keeps its own names.
 const WORD: Record<string, { name: string; cls: string }> = {
@@ -134,12 +137,12 @@ function ring(pct: number, ready: boolean): string {
   const color = ready ? 'url(#gOk)' : pct >= 50 ? 'url(#gMid)' : 'url(#gLow)';
   return `<svg class="ring ${ready ? 'ok' : pct >= 50 ? 'mid' : 'low'}" viewBox="0 0 110 110" role="img" aria-label="Readiness ${pct} percent">
     <defs>
-      <linearGradient id="gOk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0fb59a"/><stop offset="1" stop-color="#8be04a"/></linearGradient>
-      <linearGradient id="gMid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#ff7a6b"/></linearGradient>
-      <linearGradient id="gLow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7a6b"/><stop offset="1" stop-color="#e0405a"/></linearGradient>
+      <linearGradient id="gOk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e3f07f"/><stop offset="1" stop-color="#b6dc4a"/></linearGradient>
+      <linearGradient id="gMid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc73a"/><stop offset="1" stop-color="#f5a313"/></linearGradient>
+      <linearGradient id="gLow" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7927a"/><stop offset="1" stop-color="#e0583c"/></linearGradient>
     </defs>
     <circle cx="55" cy="55" r="${r}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="12"/>
-    <circle class="arc" data-pct="${pct}" data-c="${c}" cx="55" cy="55" r="${r}" fill="none" stroke="${color}" stroke-width="12" stroke-linecap="round"
+    <circle class="arc" data-pct="${pct}" data-c="${c}" cx="55" cy="55" r="${r}" fill="none" stroke="${color}" stroke-width="14" stroke-linecap="butt"
       stroke-dasharray="${(c * pct) / 100} ${c}" transform="rotate(-90 55 55)"/>
     <text x="55" y="53" text-anchor="middle" class="ring-n">${pct}%</text>
     <text x="55" y="71" text-anchor="middle" class="ring-l">ready</text>
@@ -466,59 +469,6 @@ function viewHow(): string {
   </section></main>`;
 }
 
-function viewLanding(): string {
-  const phrases = ['like Swiggy', 'unlimited changes', 'ASAP', 'my nephew will send the photos', 'something modern', 'budget around 15k', 'and more features later', 'free trial first', 'simple design', 'ongoing support'];
-  return `<main class="landing ${editing ? 'editing' : ''}">
-    ${
-      editing
-        ? ''
-        : `<section class="hero-wrap">
-      <div class="blobs" aria-hidden="true"><span class="b1"></span><span class="b2"></span><span class="b3"></span></div>
-      <div class="hero-in">
-        <div class="hero">
-          <span class="kicker reveal">For freelancers who get briefs on WhatsApp</span>
-          <h1 class="split">${'Don’t quote on a'.split(' ').map((w, i) => `<span class="sw" style="--i:${i}">${w}</span>`).join(' ')} <span class="sw hl" style="--i:4">half-brief.</span></h1>
-          <p class="lead reveal">Paste a client’s request. Decision Map checks it against everything a project like it needs, shows what’s answered and what isn’t, warns you about risky phrases, and tells you the moment it’s safe to quote.</p>
-          <div class="hero-cta reveal">
-            <button class="btn glow big" data-sample="0">Try the bakery example <span class="arrow">→</span></button>
-            <button class="btn ghost big" data-act="focus-paste">Paste my own request</button>
-          </div>
-          <div class="hero-trust reveal"><span>✓ No sign-in</span><span>✓ Works on your phone</span><span>✓ Nothing leaves your browser</span></div>
-        </div>
-        ${radarSvg()}
-      </div>
-      <div class="marquee" aria-hidden="true"><div class="mq-track">${[...phrases, ...phrases].map((p) => `<span class="mq-chip">⚑ ${esc(p)}</span>`).join('')}</div></div>
-    </section>`
-    }
-    <section class="card paste spot reveal" id="paste">
-      <label for="req" class="paste-label">${editing ? 'Edit the request' : 'Paste the client’s request'}</label>
-      <textarea id="req" maxlength="${MAX}" placeholder="For example: “Need a website for my salon, something modern, ASAP. People should be able to book.”">${esc(inputText)}</textarea>
-      <div class="row between"><div class="row"><button class="btn primary big" data-act="review" ${inputText.trim() ? '' : 'disabled'}>Check the brief <span class="arrow">→</span></button>
-      ${editing ? '<button class="btn" data-act="cancel-edit">Cancel</button>' : ''}</div>
-      <span class="small muted" id="count">${inputText.length.toLocaleString('en-IN')} / 8,000 characters</span></div>
-      ${editing ? '' : `<p class="small muted try">No request handy? Try one:</p><div class="chips">${SAMPLES.map((s, i) => `<button class="chip" style="--i:${i}" data-sample="${i}">${esc(s.title)}</button>`).join('')}</div>`}
-      <p class="privacy small">🔒 Private by design: the check runs in your browser. Nothing is uploaded or stored anywhere else.</p>
-    </section>
-    ${
-      editing
-        ? ''
-        : `<section class="three">
-      <div class="card feat spot tilt reveal"><span class="big-n">1</span><h3>Check</h3><p>See which decisions the client answered, which are vague, and which they never mentioned, with their own words as proof.</p>
-        <div class="fv fv1"><i class="c"></i><i class="u"></i><i class="m"></i><i class="c"></i><i class="u"></i><i class="c"></i><i class="m"></i><i class="c"></i><i class="u"></i></div></div>
-      <div class="card feat spot tilt reveal"><span class="big-n">2</span><h3>Ask</h3><p>Get the questions that matter most, plus a warning for every risky phrase, ready to send on WhatsApp or email.</p>
-        <div class="fv fv2"><span class="bub a">Which pages do you need?</span><span class="bub b">Home, Menu, Order 👍</span></div></div>
-      <div class="card feat spot tilt reveal"><span class="big-n">3</span><h3>Ready</h3><p>Paste their reply. Each round raises the readiness score, until Decision Map says it’s safe to quote.</p>
-        <div class="fv fv3"><span class="mini-ring"></span><b>35% → 76%</b></div></div>
-    </section>
-    <section class="numbers reveal">
-      <div><strong>+41</strong><span>readiness points from one client reply in the bakery example</span></div>
-      <div><strong>8</strong><span>kinds of risky phrase caught, each with a polite line to send</span></div>
-      <div><strong>5</strong><span>project types mapped, plus any decision you add yourself</span></div>
-    </section>`
-    }
-  </main>`;
-}
-
 /* ---------------- render ---------------- */
 
 function render() {
@@ -533,7 +483,7 @@ function render() {
   let body: string;
   if (state.view === 'saved') body = viewSaved();
   else if (state.view === 'how') body = viewHow();
-  else if (!r || editing) body = viewLanding();
+  else if (!r || editing) body = viewLanding(inputText, editing, MAX);
   else
     body = `<main class="work">
       ${state.jump ? jumpBanner() : ''}
@@ -545,8 +495,8 @@ function render() {
     </main>`;
   app.innerHTML = `
   <header class="top">
-    <button class="brand" data-view="work" aria-label="Decision Map home"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-    <span><strong>Decision Map</strong><em>Know when a brief is ready to quote</em></span></button>
+    <button class="brand" data-view="work" aria-label="Decision Map home">${LOGO}
+    <span class="wm"><strong>Decision Map</strong><em>Know when a brief is ready to quote</em></span></button>
     <nav class="topnav">
       <button data-view="saved" class="${state.view === 'saved' ? 'on' : ''}">Saved briefs</button>
       <button data-view="how" class="${state.view === 'how' ? 'on' : ''}">How it works</button>
@@ -627,6 +577,16 @@ document.addEventListener('click', (e) => {
       ta?.focus({ preventScroll: true });
       return;
     }
+    case 'demo-ask': {
+      const was = demoReady();
+      demoAsk(id);
+      render();
+      if (!was && demoReady()) window.setTimeout(() => confetti(document.querySelector('.dm .stamp')), 120);
+      return;
+    }
+    case 'demo-reset':
+      demoReset();
+      return render();
     case 'cancel-edit':
       editing = false;
       return render();
