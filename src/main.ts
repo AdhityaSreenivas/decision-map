@@ -226,7 +226,7 @@ function itemCard(i: Item, r: Review): string {
       i.status === 'Missing'
         ? `<p class="why">${custom ? 'Your own decision. Ask the client.' : 'The message doesn’t say. Ask:'} <i>${esc(i.decision.question)}</i></p>`
         : i.status === 'Unclear'
-          ? `<p class="why">${i.vague.length ? `Vague: ${esc(i.vague.map((v) => `“${v.word}” (${v.why})`).join(', '))}.` : `Mentioned, but ${esc(i.reason)}.`}</p>`
+          ? `<p class="why">${i.vague.length ? `Vague: ${esc(i.vague.map((v) => `“${v.word}” (${v.why})`).join(', '))}.` : `Mentioned, but ${esc(i.reason)}${/[?.!]$/.test(i.reason) ? '' : '.'}`}</p>`
           : ''
     }
     <div class="acts">

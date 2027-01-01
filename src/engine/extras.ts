@@ -2,7 +2,7 @@
 // your own decisions, and version comparison. All plain, tested code.
 
 import { Decision, DecisionMap } from './maps';
-import { Review, Status, fromSource, splitReply } from './review';
+import { Review, Status, sentences, splitReply } from './review';
 
 /* ---------------- Risk radar ---------------- */
 
@@ -106,12 +106,28 @@ export function matchReply(reply: string, r: Review): { matches: ReplyMatch[]; u
     if (q) matches.push({ decisionId: q.item.decision.id, label: q.item.decision.label, text, how: 'number' });
   }
   if (matches.length === 0) {
-    const src = { id: 'reply', label: 'the reply', text: reply };
+    // No numbers: for each open question, pick the reply sentence that speaks to it most.
+    // Settling wording beats a bare mention; more mentions beat fewer; ties go to the earlier sentence.
+    const sents = sentences(reply).map((sp) => ({ ...sp, text: reply.slice(sp.start, sp.end).replace(/[.!?]+$/, '').trim() }));
+    const used = new Set<number>();
     for (const q of r.questions) {
-      const hit = fromSource(q.item.decision, src);
-      if (hit?.quote) matches.push({ decisionId: q.item.decision.id, label: q.item.decision.label, text: hit.quote, how: 'words' });
+      const d = q.item.decision;
+      let best: { i: number; score: number; hits: number } | null = null;
+      sents.forEach((sn, i) => {
+        const settle = d.settle.some((re) => new RegExp(re.source, re.flags.replace('g', '')).test(sn.text));
+        const hits = d.mention.reduce((a, re) => a + (sn.text.match(new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g'))?.length ?? 0), 0);
+        const score = settle ? 2 : hits > 0 ? 1 : 0;
+        if (!score) return;
+        if (!best || score > best.score || (score === best.score && hits > best.hits)) best = { i, score, hits };
+      });
+      if (best) {
+        const b = best as { i: number; score: number; hits: number };
+        used.add(b.i);
+        matches.push({ decisionId: d.id, label: d.label, text: sents[b.i].text, how: 'words' });
+      }
     }
-    return { matches, unmatched: matches.length ? '' : reply.trim() };
+    const left = sents.filter((_, i) => !used.has(i)).map((x) => x.text).join('. ');
+    return { matches, unmatched: matches.length ? (left && left.split(/\s+/).length > 3 ? left : '') : reply.trim() };
   }
   return { matches, unmatched };
 }

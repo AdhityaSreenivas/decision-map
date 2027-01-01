@@ -65,3 +65,18 @@ describe('your own decisions and compare', () => {
     expect(rows.filter((x) => x.changed).map((x) => x.label)).toEqual(['Pages']);
   });
 });
+
+describe('smart matching picks the right sentence', () => {
+  it('pages, features, budget and domain each get their own sentence', () => {
+    const r = review(BAKERY, getMap('website'));
+    const { matches } = matchReply(
+      'Thanks! We need Home, Menu, Order and Contact pages. A WhatsApp order form is enough, people pay at pickup. Our maximum budget is Rs 15,000. I already have a domain and hosting.',
+      r,
+    );
+    const by = Object.fromEntries(matches.map((m) => [m.decisionId, m.text]));
+    expect(by.pages).toBe('We need Home, Menu, Order and Contact pages');
+    expect(by.features).toBe('A WhatsApp order form is enough, people pay at pickup');
+    expect(by.budget).toBe('Our maximum budget is Rs 15,000');
+    expect(by.domain).toBe('I already have a domain and hosting');
+  });
+});
