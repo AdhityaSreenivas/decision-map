@@ -421,7 +421,11 @@ textarea:focus, input:focus, select:focus { box-shadow: 4px 4px 0 var(--mustard)
   .st-t { font-size: 20px; }
   .landing .paste { padding: 18px; }
   .wm em { display: none; }
-  .topnav button { padding: 6px 8px; font-size: 12.5px; }
+  .wm strong { font-size: 16px; white-space: nowrap; }
+  .logo { width: 32px; height: 32px; }
+  .brand { gap: 8px; }
+  .topnav { flex-wrap: nowrap; gap: 2px; }
+  .topnav button { padding: 6px 7px; font-size: 12.5px; }
 }
 
 /* ---------- workspace ---------- */
