@@ -58,7 +58,7 @@ No accounts, no server, no analytics, no AI service. Everything runs in the brow
 ```bash
 npm install
 npm run dev
-npm test        # 63 tests (Vitest): engine, negation and conflicts, reply matching, Hindi, deliverables, approval
+npm test        # 66 tests (Vitest): engine, negation and conflicts, reply matching, Hindi, deliverables, approval
 npm run build
 ```
 

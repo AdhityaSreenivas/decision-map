@@ -132,6 +132,36 @@ const letters = (word: string, start: number) =>
     .map((ch, i) => `<span class="lt" style="--i:${start + i}">${ch}</span>`)
     .join('');
 
+/* ---------- what people said: six comments, their own words (spelling fixes only) ---------- */
+
+const VOICES: { q: string; name: string; from: string }[] = [
+  { q: 'When clients ask for a few new/extra features after all the work is done, and it just feels weird to ask for more money to do it. It puts us in such an awkward position. This app seems promising on that front.', name: 'Dhanya', from: 'SKCET' },
+  { q: 'The readiness score and the ‘what is missing/vague’ feature is real nice, this helps me prevent from taking too long to give a quotation hopefully', name: 'Surjune', from: 'SKCAS' },
+  { q: 'Very useful, I can get used to this. In fact with the suggestions I gave you being made, I can see myself using this regularly', name: 'Akshay', from: 'Jain' },
+  { q: 'This could prove really useful, I might just start using this regularly tbh', name: 'Shivashylee', from: 'SKI' },
+  { q: 'Why is this not a thing already?? This should be a browser extension, where it can just read and one-click reply for me', name: 'Ghosh', from: 'Jain' },
+  { q: 'Sickkk, I really love the UI. Keep this hosted dude, I’ll need it!', name: 'Roger', from: 'SRM' },
+];
+
+function voicesSection(): string {
+  const tints = ['pink', 'lime', 'sky', 'mustard', 'coral', 'cream'];
+  return `<section class="blk voices" aria-labelledby="voices-h">
+    <div class="blk-in wide">
+      <h2 id="voices-h" class="mega light"><span class="rise">What people</span> <span class="rise">told us</span></h2>
+      <p class="blk-lead voices-lead">Comments from six people who looked at Decision Map. Their own words, with spelling fixes only.</p>
+      <ul class="voice-grid">
+        ${VOICES.map(
+          (v, i) => `<li class="reveal" style="--d:${(i % 3) * 90}ms"><figure class="voice t-${tints[i]}">
+            <span class="voice-mark" aria-hidden="true">“</span>
+            <blockquote><p>${esc(v.q)}</p></blockquote>
+            <figcaption><b>${esc(v.name)}</b><span>${esc(v.from)}</span></figcaption>
+          </figure></li>`,
+        ).join('')}
+      </ul>
+    </div>
+  </section>`;
+}
+
 /* ---------- the page ---------- */
 
 export function viewLanding(inputText: string, editing: boolean, max: number): string {
@@ -227,5 +257,7 @@ export function viewLanding(inputText: string, editing: boolean, max: number): s
         </div>
       </div>
     </section>
+
+    ${voicesSection()}
   </main>`;
 }
