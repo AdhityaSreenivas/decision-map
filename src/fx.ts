@@ -177,7 +177,7 @@ export function radarSvg(): string {
     { x: 78, y: 62, t: 'Pages', s: 'm' },
     { x: 30, y: 70, t: 'Deadline', s: 'c' },
     { x: 24, y: 36, t: 'Features', s: 'u' },
-    { x: 52, y: 80, t: 'Photos', s: 'c' },
+    { x: 70, y: 74, t: 'Photos', s: 'c' },
     { x: 46, y: 50, t: 'Domain', s: 'm' },
   ];
   return `<div class="radar tilt spot" aria-hidden="true">
