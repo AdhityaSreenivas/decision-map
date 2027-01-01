@@ -592,3 +592,11 @@ html { overflow-x: clip; }
 @media (max-width: 980px) { .voice-grid { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 600px) { .voice-grid { grid-template-columns: 1fr; gap: 46px; } .voice blockquote p { font-size: 16.5px; } }
 @media (prefers-reduced-motion: reduce) { .voice, .voice:hover { transition: none; transform: none; } }
+
+/* home page while a brief is open */
+.resume { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: var(--forest); color: var(--cream); padding: 14px 40px; border-bottom: 2px solid var(--forest); }
+.resume p { margin: 0; font-size: 15px; }
+.resume b { color: var(--mustard); }
+.resume-t { display: block; font-size: 13px; opacity: .8; margin-top: 2px; font-style: italic; }
+.resume .btn.primary { background: var(--mustard); color: var(--forest); box-shadow: 4px 4px 0 #000; }
+@media (max-width: 600px) { .resume { padding: 12px 18px; } }

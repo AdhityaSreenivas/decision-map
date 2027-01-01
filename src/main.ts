@@ -9,7 +9,7 @@ import { afterRender, confetti, initFx } from './fx';
 import { demoAsk, demoReady, demoReset, viewLanding } from './landing';
 
 type Tab = 'check' | 'ask' | 'reply' | 'brief';
-type View = 'work' | 'saved' | 'how';
+type View = 'work' | 'saved' | 'how' | 'home';
 
 interface State {
   request: string;
@@ -605,6 +605,7 @@ function render() {
   let body: string;
   if (state.view === 'saved') body = viewSaved();
   else if (state.view === 'how') body = viewHow();
+  else if (state.view === 'home' && r && !editing) body = viewLanding('', false, MAX).replace('<main class="landing">', `<main class="landing">${resumeBar(r)}`);
   else if (!r || editing) body = viewLanding(inputText, editing, MAX);
   else
     body = `<main class="work">
@@ -617,7 +618,7 @@ function render() {
     </main>`;
   app.innerHTML = `
   <header class="top">
-    <button class="brand" data-view="work" aria-label="Decision Map home">${LOGO}
+    <button class="brand" data-view="home" aria-label="Decision Map home">${LOGO}
     <span class="wm"><strong>Decision Map</strong><em>Know when a brief is ready to quote</em></span></button>
     <nav class="topnav">
       <button data-view="saved" class="${state.view === 'saved' ? 'on' : ''}">Saved briefs</button>
@@ -640,7 +641,28 @@ function jumpBanner(): string {
   }</div><button class="link" data-act="close-jump">Close</button></div>`;
 }
 
+/** Keep an open brief safe: before a new request replaces it, copy it into Saved briefs. */
+function stashOpenBrief(nextText: string): boolean {
+  if (!state.request.trim()) return false;
+  if (state.request === nextText && state.version === 1 && !state.answers.length) return false;
+  const h = history();
+  const top = h[0]?.state;
+  if (top && top.request === state.request && top.version === state.version) return false;
+  const title = state.request.slice(0, 60) + (state.request.length > 60 ? '…' : '');
+  const { request, mapId, answers, edits, briefEdits, version, custom, approval } = state;
+  h.unshift({ id: String(Date.now()), savedAt: new Date().toISOString(), title, state: { request, mapId, answers, edits, briefEdits, version, custom, approval } });
+  setHistory(h.slice(0, 30));
+  return true;
+}
+
+function resumeBar(r: Review): string {
+  const title = state.request.slice(0, 70) + (state.request.length > 70 ? '…' : '');
+  return `<section class="resume" aria-label="Your open brief"><p><b>Your brief is still open</b> · ${esc(currentMap().label)} · v${state.version} · ${r.readiness}% complete<span class="resume-t">“${esc(title)}”</span></p>
+    <button class="btn primary" data-view="work">Back to my brief <span class="arrow">→</span></button></section>`;
+}
+
 function reviewNow(text: string) {
+  if (stashOpenBrief(text)) window.setTimeout(() => toast('Your previous brief is kept in Saved briefs'), 60);
   state = { ...FRESH, request: text.slice(0, MAX), custom: carryOver(state.custom) };
   if (text.length > MAX) window.setTimeout(() => toast(`Only the first ${MAX.toLocaleString('en-IN')} characters were checked`), 50);
   inputText = state.request;
@@ -658,6 +680,7 @@ document.addEventListener('click', (e) => {
   if (el.dataset.copy) return copy(el.dataset.copy, 'Line copied');
   if (el.dataset.view) {
     state.view = el.dataset.view as View;
+    if (state.view === 'home' && state.request.trim()) inputText = '';
     editing = false;
     save();
     render();
