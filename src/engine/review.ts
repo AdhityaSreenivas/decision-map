@@ -145,7 +145,7 @@ export function conflictIn(d: Decision, text: string): string | null {
   const kind = VALUE_KIND[d.id];
   if (!kind) return null;
   const vals = [...new Map(settleMatches(text, d.settle).map((m) => [norm(text.slice(m.start, m.end)), text.slice(m.start, m.end)])).values()];
-  return vals.length > 1 ? `two different ${kind}: ${vals.slice(0, 3).map((v) => `"${v}"`).join(' and ')}. Which one?` : null;
+  return vals.length > 1 ? `two different ${kind}: ${vals.slice(0, 3).map((v) => `"${v.trim().replace(/[.,;:]+$/, '')}"`).join(' and ')}. Which one?` : null;
 }
 
 export function fromSource(d: Decision, src: Source): Omit<Item, 'byUser'> | null {

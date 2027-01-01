@@ -101,7 +101,7 @@ const website: DecisionMap = {
       weight: 2,
       question: 'Should customers pay on the website, or is a form that reaches you enough?',
       briefField: 'Features',
-      settle: [/\b(contact form|enquiry form|inquiry form|pay online|online payment|payment gateway|razorpay|booking calendar|book (a|an) (slot|appointment))\b/i],
+      settle: [/\b(contact form|enquiry form|inquiry form|pay online|online payment|payment gateway|razorpay|booking calendar|book (a|an) (slot|appointment)|cash on delivery|pay on delivery|pay at (pickup|the shop|the store))\b/i],
       mention: [/\b(order|orders|ordering|book|booking|appointments?|form|pay|payment|register|sign ?up|login|blog)\b/i],
       openReason: 'pay on the site, or a form that reaches you?',
     },
