@@ -67,6 +67,8 @@ let lastBurst = '';
 /** Call after every render. key names the screen; entrance animations only play when it changes. */
 export function afterRender(key: string, opts: { celebrate?: string } = {}) {
   const fresh = key !== lastKey;
+  const screen = key.split('|').slice(0, 3).join('|');
+  if (lastKey && screen !== lastKey.split('|').slice(0, 3).join('|')) window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   lastKey = key;
   // Entrance animations play only when the screen changes, not on every small re-render.
   document.body.classList.toggle('calm', !fresh);
