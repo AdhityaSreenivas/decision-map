@@ -198,12 +198,12 @@ function viewClarify(r: Review): string {
     const prev = v > 1 ? reviewAt(v - 1) : null;
     const ch = prev ? changes(prev, rv) : [];
     versions.push(`<div class="ver ${v === state.version ? 'cur' : ''}">
-      <div class="vh"><strong>v${v}</strong> <span class="small muted">${v === 1 ? 'from the request' : `client answered ${ch.length}`}</span></div>
+      <div class="vh"><strong>v${v}</strong> <span class="small muted">${v === 1 ? 'from the request' : `client answered ${state.answers.filter((a) => a.version === v).length}`}</span></div>
       <div class="score small">Readiness ${rv.readiness}%</div>
       <div class="meter" aria-hidden="true"><span style="width:${rv.readiness}%"></span></div>
       <div class="small">${rv.items.filter((i) => i.status === 'Confirmed' || i.status === 'Not needed').length} of ${rv.items.length} decisions settled</div>
       <div class="small ${rv.readyToQuote ? 'okt' : 'bad'}">${rv.readyToQuote ? 'no blocking decision open' : `${rv.blockingOpen.length} blocking still open`}</div>
-      ${ch.length ? `<ul class="chg">${ch.map((c) => `<li>+ ${esc(c)}</li>`).join('')}</ul>` : ''}
+      ${ch.length ? `<ul class="chg">${ch.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}
     </div>`);
   }
   const open = r.questions;

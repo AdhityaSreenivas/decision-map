@@ -81,6 +81,10 @@ describe('brief versions', () => {
   it('a vague answer stays Unclear', () => {
     const v = review(BAKERY, map, [{ decisionId: 'budget', text: 'Something reasonable.', version: 2 }]);
     expect(status(v).budget).toBe('Unclear');
+    const ch = changes(v1, v);
+    expect(ch.length).toBe(1);
+    expect(ch[0]).toContain('still Unclear');
+    expect(ch[0]).toContain('"Something reasonable."');
   });
   it('answer quotes are locked to the answer text', () => {
     for (const i of v2.items) {

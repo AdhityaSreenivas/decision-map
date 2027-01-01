@@ -244,7 +244,10 @@ export function changes(before: Review, after: Review): string[] {
     const b = before.items[idx];
     if (a.status !== b.status) {
       const what = a.status === 'Confirmed' && a.quote ? `${a.status}: "${a.quote}"` : a.status;
-      out.push(`${a.decision.label}: ${b.status} → ${what}`);
+      out.push(`+ ${a.decision.label}: ${b.status} → ${what}`);
+    } else if (a.sourceId !== b.sourceId && a.quote) {
+      // The client answered, but the answer did not settle it. Say so rather than hide it.
+      out.push(`= ${a.decision.label}: still ${a.status}, answer "${a.quote}"${a.reason ? ` (${a.reason})` : ''}`);
     }
   });
   return out;
