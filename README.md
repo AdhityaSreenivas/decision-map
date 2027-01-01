@@ -28,6 +28,11 @@ Live: https://decision-map-seven.vercel.app · Built by team TechGeeks for MeetA
 - **Rounds and compare.** Every reply makes a new brief version. Compare any two versions and undo a round.
 - **Your own decisions.** Add anything your kind of work needs to the map, marked must-know or good-to-know.
 - **Nothing guessed.** A vague answer (“something modern”) stays vague. Only answered items get a value in the brief.
+- **Match confidence.** Every matched reply sentence is marked *settles it*, *check the wording* or *weak match*. Nothing is confirmed until you tick it, and you can correct any match.
+- **Catches what changed.** “Not sure yet”, two different amounts or dates, “we don't need…”, and a bare “yes” to an either-or question stay unclear with the reason. Reply sentences that change an earlier answer or add something new are listed so you can use or drop them.
+- **Readiness explained.** “How the % and ready to quote are worked out” shows each decision's points. Completeness and quote-readiness are separate: it is never ready while a must-know decision is open.
+- **Deliverables and approval.** Each answered decision becomes a deliverable with “done when”, who does it, what it waits on and the due date. Record who approved a brief version; later changes are listed against it.
+- **Reusable decisions, kept apart.** Your own decisions can be edited, kept for future requests of the same kind, or used once, and never leak into other project types.
 
 ## How it decides
 
@@ -39,14 +44,21 @@ Live: https://decision-map-seven.vercel.app · Built by team TechGeeks for MeetA
 
 ## Privacy
 
-No accounts, no server, no analytics, no AI service. Everything runs in the browser, and briefs stay in this browser's local storage until you clear them.
+No accounts, no server, no analytics, no AI service. Everything runs in the browser, and briefs stay in this browser's local storage. “Your data” (How it works page, or the footer link) explains what is kept and deletes all of it in two taps. Text in a request or reply is only quoted and matched against fixed word lists, so instructions hidden in it do nothing.
+
+## Limits and what needs real-world testing
+
+- Reply matching uses word lists and patterns, not language understanding. A sentence in the client's own words is marked “check the wording” rather than trusted.
+- Hindi support covers sentence splitting, common vague words, budgets and dates with Hindi month names. Devanagari digits and free-form Hindi replies are not read yet.
+- Decision weights and the “done when” wording are sensible defaults that need checking on real client replies.
+- Approval is your own record, not a signature.
 
 ## Run locally
 
 ```bash
 npm install
 npm run dev
-npm test        # 33 tests (Vitest)
+npm test        # 61 tests (Vitest): engine, negation and conflicts, reply matching, Hindi, deliverables, approval
 npm run build
 ```
 
