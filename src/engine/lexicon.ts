@@ -42,7 +42,13 @@ export interface LexiconHit {
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const ENTRIES = WORDS.map(([w, kind]) => ({ w, why: WHY[kind], re: new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${escape(w)}(?![\\p{L}\\p{M}\\p{N}])`, 'giu') })).sort(
+// "About" and "around" are only vague in front of a number ("about 20 pages"), not in "not sure about the look".
+const BEFORE_NUMBER = new Set(['around', 'approx', 'approximately', 'roughly', 'about']);
+const ENTRIES = WORDS.map(([w, kind]) => ({
+  w,
+  why: WHY[kind],
+  re: new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${escape(w)}${BEFORE_NUMBER.has(w) ? '(?=\\.?\\s*(rs\\.?|₹|inr)?\\s*\\d)' : '(?![\\p{L}\\p{M}\\p{N}])'}`, 'giu'),
+})).sort(
   (a, b) => b.w.length - a.w.length,
 );
 

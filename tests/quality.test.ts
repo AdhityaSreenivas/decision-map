@@ -154,3 +154,11 @@ describe('Hindi and Hinglish', () => {
     expect(item(r, 'deadline').status).toBe('Confirmed');
   });
 });
+
+describe('vague words', () => {
+  it('"about" and "around" are vague only in front of a number', () => {
+    expect(lexiconHits('Not sure about the look yet')).toEqual([]);
+    expect(lexiconHits('about 20 pages').map((h) => h.word)).toEqual(['about']);
+    expect(lexiconHits('Budget around Rs 15,000').map((h) => h.word)).toEqual(['around']);
+  });
+});

@@ -242,7 +242,7 @@ function itemCard(i: Item, r: Review): string {
       i.status === 'Missing'
         ? `<p class="why">${custom ? 'Your own decision. Ask the client.' : 'The message doesn’t say. Ask:'} <i>${esc(i.decision.question)}</i></p>`
         : i.status === 'Unclear'
-          ? `<p class="why">${i.vague.length ? `Vague: ${esc(i.vague.map((v) => `“${v.word}” (${v.why})`).join(', '))}.` : `Mentioned, but ${esc(i.reason)}${/[?.!]$/.test(i.reason) ? '' : '.'}`}</p>`
+          ? `<p class="why">${i.vague.length && i.reason.startsWith('vague') ? `Vague: ${esc(i.vague.map((v) => `“${v.word}” (${v.why})`).join(', '))}.` : `${i.sourceId && i.sourceId !== 'request' ? 'Answered, but' : 'Mentioned, but'} ${esc(i.reason)}${/[?.!]$/.test(i.reason) ? '' : '.'}`}</p>`
           : i.status === 'Confirmed' && i.confidence === 'check'
             ? `<p class="why chk">Answered in their own words, not in the words we look for. Read it once before you quote.</p>`
             : ''
@@ -372,13 +372,13 @@ function viewReply(r: Review): string {
           const how = state.matchedHow[id];
           return `<div class="ans ${state.drafts[id]?.trim() ? 'filled' : ''}"><label for="a-${esc(id)}"><span class="lvl ${q.level.toLowerCase()}">${q.level === 'Blocking' ? 'Must know' : q.level}</span> ${esc(q.item.decision.question)}
           ${how ? `<span class="matched">${how === 'number' ? 'matched by number' : 'matched from their words'}</span>` : ''}
-          ${state.matchedConf[id] ? `<span class="conf ${esc(state.matchedConf[id].confidence)}">${state.matchedConf[id].confidence === 'high' ? 'settles it' : state.matchedConf[id].confidence === 'check' ? 'check this' : 'will stay vague'}</span><small class="confnote">${esc(state.matchedConf[id].note)}</small>` : ''}</label>
+          ${state.matchedConf[id] ? `<span class="conf ${esc(state.matchedConf[id].confidence)}">${state.matchedConf[id].confidence === 'high' ? 'settles it' : state.matchedConf[id].confidence === 'check' ? 'check this' : 'will stay vague'}</span>${state.matchedConf[id].confidence === 'high' ? '' : `<small class="confnote">${esc(state.matchedConf[id].note)}</small>`}` : ''}</label>
           <textarea id="a-${esc(id)}" data-draft="${esc(id)}" rows="2" placeholder="Their answer, in their words">${esc(state.drafts[id] ?? '')}</textarea></div>`;
         })
         .join('')}
       ${extraDrafts(r)}
       <div class="row"><button class="btn primary big" data-act="next-version">Create brief v${state.version + 1}</button>
-      <span class="small muted">${Object.values(state.drafts).filter((t) => t.trim()).length} of ${open.length} answered</span></div>
+      <span class="small muted">${open.filter((q) => state.drafts[q.item.decision.id]?.trim()).length} of ${open.length} answered</span></div>
     </section>`
         : `<section class="card pad"><h3>Nothing open</h3><p>Every decision is answered. If the client changed something, paste their reply above anyway: changes to answered decisions show up here.</p>${extraDrafts(r)}${Object.values(state.drafts).some((t) => t.trim()) ? `<div class="row"><button class="btn primary big" data-act="next-version">Create brief v${state.version + 1}</button></div>` : ''}</section>`
     }
