@@ -106,7 +106,7 @@ function firstMatch(text: string, res: RegExp[]): Span | null {
   return best;
 }
 
-function fromSource(d: Decision, src: Source): Omit<Item, 'byUser'> | null {
+export function fromSource(d: Decision, src: Source): Omit<Item, 'byUser'> | null {
   const settle = firstMatch(src.text, d.settle);
   const hit = settle ?? firstMatch(src.text, d.mention);
   if (!hit) return null;
